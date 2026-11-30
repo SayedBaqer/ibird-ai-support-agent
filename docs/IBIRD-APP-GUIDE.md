@@ -262,6 +262,7 @@ Drafts first, then newest. Row: first wording, answer preview, photo thumbnail, 
   "answer_ar": "نعم خلال 7 أيام إذا لم يكن متضرراً. احتفظ بالكرتون.",
   "link_url": "",
   "product_id": 0,
+  "product_ids": [],
   "photo": { "id": 25, "url": "https://YOUR-SITE/wp-content/uploads/2026/11/aiagent-answer-2.jpg", "thumb": "https://…-150x150.jpg" },
   "uses": 4,
   "last_used": "2026-11-30T12:02:10Z",
@@ -279,7 +280,7 @@ Drafts first, then newest. Row: first wording, answer preview, photo thumbnail, 
 | `answer_en`, `answer_ar` | multi-line text, Arabic field right-to-left | **At least one.** If one language is empty the other is sent |
 | photo | camera / library | see below |
 | `link_url` | URL (optional) | manual, video, page |
-| `product_id` | product picker (optional) | the customer also sees that product's card. Product IDs are the WooCommerce IDs the app already uses for stock |
+| `product_ids` | product picker, **one or several** (optional) | the customer also sees those products' cards (up to 4). Send a list `[10, 11]`; `[]` clears. The older single `product_id` still works. Product IDs are the WooCommerce IDs the app already uses for stock |
 | `status` | Live / Draft switch | Draft = saved but not used on the website |
 
 - New: `POST /app/answers` with the fields → **201** Answer.
@@ -350,12 +351,12 @@ Products, pages and posts are read automatically; notes are for everything else.
 | Method & path | Does |
 |---|---|
 | `GET /app/notes?q=` | `[Note]` |
-| `POST /app/notes` `{title, body_en, body_ar, link_url, product_id, status}` | **201** Note. Needs a title and the text in English or Arabic |
+| `POST /app/notes` `{title, body_en, body_ar, link_url, product_ids, status}` | **201** Note. Needs a title and the text in English or Arabic |
 | `GET` · `POST` · `DELETE /app/notes/{id}` | One note; change only the fields sent; delete |
 | `GET /app/knowledge` | `{counts: {product: {items, chunks}, page: …, note: …}, rebuilding, last_build, ai: {…}}` |
 | `POST /app/knowledge` (admin) | Rebuild the index in the background |
 
-`Note` = `{id, status, title, body_en, body_ar, link_url, product_id, updated_at, updated_by}`. `link_url`
+`Note` = `{id, status, title, body_en, body_ar, link_url, product_id, product_ids, updated_at, updated_by}`. A note linked to several products (e.g. one cleaning guide for three incubators) is used on each of their pages. `link_url`
 is shown to customers as the source of an answer.
 
 Screen: list with search; editor with title, English and Arabic text (multi-line, Arabic right-to-left),

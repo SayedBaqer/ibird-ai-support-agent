@@ -168,7 +168,7 @@ class AIA_Admin {
 
 		if ( $edit !== '' ) {
 			$n = $edit === 'new' ? null : AIA_Knowledge::get_note( (int) $edit );
-			$r = $n ? AIA_Knowledge::note_row( $n ) : [ 'id' => 0, 'title' => '', 'body_en' => '', 'body_ar' => '', 'link_url' => '', 'product_id' => 0, 'status' => 'live' ];
+			$r = $n ? AIA_Knowledge::note_row( $n ) : [ 'id' => 0, 'title' => '', 'body_en' => '', 'body_ar' => '', 'link_url' => '', 'product_id' => 0, 'product_ids' => [], 'status' => 'live' ];
 			?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="aia_save_note"><input type="hidden" name="id" value="<?php echo (int) $r['id']; ?>">
@@ -178,7 +178,7 @@ class AIA_Admin {
 					<tr><th>Text (English)</th><td><textarea name="body_en" rows="8" class="large-text"><?php echo esc_textarea( $r['body_en'] ); ?></textarea></td></tr>
 					<tr><th>Text (Arabic)</th><td><textarea name="body_ar" rows="8" class="large-text" dir="rtl"><?php echo esc_textarea( $r['body_ar'] ); ?></textarea></td></tr>
 					<tr><th>Link</th><td><input type="url" name="link_url" value="<?php echo esc_attr( $r['link_url'] ); ?>" class="regular-text"> <span class="description">Shown to customers as the source.</span></td></tr>
-					<tr><th>Product ID</th><td><input type="number" name="product_id" value="<?php echo (int) $r['product_id'] ?: ''; ?>" class="small-text"></td></tr>
+					<tr><th>Products</th><td><input type="text" name="product_ids" value="<?php echo esc_attr( implode( ', ', $r['product_ids'] ) ); ?>" class="regular-text" placeholder="e.g. 10, 11, 14"> <span class="description">Product IDs this note is about (one or several). Empty = general.</span></td></tr>
 					<tr><th>Status</th><td><select name="status"><option value="live" <?php selected( $r['status'], 'live' ); ?>>Live</option><option value="draft" <?php selected( $r['status'], 'draft' ); ?>>Draft</option></select></td></tr>
 				</table>
 				<?php submit_button( $r['id'] ? 'Save note' : 'Add note', 'primary', 'save' ); ?>
@@ -207,7 +207,7 @@ class AIA_Admin {
 			AIA_Knowledge::delete_note( $id );
 			wp_safe_redirect( add_query_arg( 'aia_msg', 'deleted', $back ) ); exit;
 		}
-		$r = AIA_Knowledge::save_note( $id, array_intersect_key( $p, array_flip( [ 'title', 'body_en', 'body_ar', 'link_url', 'product_id', 'status' ] ) ), get_current_user_id() );
+		$r = AIA_Knowledge::save_note( $id, array_intersect_key( $p, array_flip( [ 'title', 'body_en', 'body_ar', 'link_url', 'product_ids', 'status' ] ) ), get_current_user_id() );
 		if ( is_wp_error( $r ) ) { wp_safe_redirect( add_query_arg( [ 'edit' => $id ?: 'new', 'aia_msg' => rawurlencode( $r->get_error_message() ) ], $back ) ); exit; }
 		wp_safe_redirect( add_query_arg( 'aia_msg', 'saved', $back ) ); exit;
 	}
@@ -279,7 +279,7 @@ class AIA_Admin {
 	}
 
 	private static function answer_form( ?array $a, string $prefill_q, string $prefill_lang ): void {
-		$row = $a ? AIA_Answers::app_row( $a ) : [ 'id' => 0, 'status' => 'live', 'question_en' => [], 'question_ar' => [], 'answer_en' => '', 'answer_ar' => '', 'link_url' => '', 'product_id' => 0, 'photo' => null ];
+		$row = $a ? AIA_Answers::app_row( $a ) : [ 'id' => 0, 'status' => 'live', 'question_en' => [], 'question_ar' => [], 'answer_en' => '', 'answer_ar' => '', 'link_url' => '', 'product_id' => 0, 'product_ids' => [], 'photo' => null ];
 		if ( ! $a && $prefill_q !== '' ) $row[ 'question_' . $prefill_lang ] = [ $prefill_q ];
 		?>
 		<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -295,7 +295,7 @@ class AIA_Admin {
 					<?php if ( $row['photo'] ) : ?><img src="<?php echo esc_url( $row['photo']['thumb'] ); ?>" style="width:90px;height:90px;object-fit:cover;border-radius:6px;display:block;margin-bottom:6px" alt=""><label><input type="checkbox" name="remove_photo" value="1"> Remove photo</label><br><?php endif; ?>
 					<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></td></tr>
 				<tr><th>Link</th><td><input type="url" name="link_url" value="<?php echo esc_attr( $row['link_url'] ); ?>" class="regular-text" placeholder="https://… (manual, video, page)"></td></tr>
-				<tr><th>Product ID</th><td><input type="number" name="product_id" value="<?php echo (int) $row['product_id'] ?: ''; ?>" class="small-text"> <span class="description">Optional: shows this product's card with the answer.</span></td></tr>
+				<tr><th>Products</th><td><input type="text" name="product_ids" value="<?php echo esc_attr( implode( ', ', $row['product_ids'] ) ); ?>" class="regular-text" placeholder="e.g. 10, 11, 14"> <span class="description">Optional: product IDs this answer is about (one or several); their cards are shown with the answer.</span></td></tr>
 				<tr><th>Status</th><td><select name="status"><option value="live" <?php selected( $row['status'], 'live' ); ?>>Live: used on the website</option><option value="draft" <?php selected( $row['status'], 'draft' ); ?>>Draft: not used yet</option></select></td></tr>
 			</table>
 			<?php submit_button( $row['id'] ? 'Save answer' : 'Add answer' ); ?>
@@ -316,7 +316,7 @@ class AIA_Admin {
 		$r  = AIA_Answers::save( $id, [
 			'question_en' => (string) ( $p['question_en'] ?? '' ), 'question_ar' => (string) ( $p['question_ar'] ?? '' ),
 			'answer_en'   => (string) ( $p['answer_en'] ?? '' ),   'answer_ar'   => (string) ( $p['answer_ar'] ?? '' ),
-			'link_url'    => (string) ( $p['link_url'] ?? '' ),    'product_id'  => absint( $p['product_id'] ?? 0 ),
+			'link_url'    => (string) ( $p['link_url'] ?? '' ),    'product_ids' => (string) ( $p['product_ids'] ?? '' ),
 			'status'      => (string) ( $p['status'] ?? 'live' ),
 		], get_current_user_id() );
 		$back = admin_url( 'admin.php?page=aia-answers' );

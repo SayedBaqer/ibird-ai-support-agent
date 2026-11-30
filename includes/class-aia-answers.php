@@ -45,7 +45,12 @@ class AIA_Answers {
 			if ( array_key_exists( $k, $f ) ) $row[ $k ] = trim( sanitize_textarea_field( (string) $f[ $k ] ) );
 		}
 		if ( array_key_exists( 'link_url', $f ) ) $row['link_url'] = esc_url_raw( trim( (string) $f['link_url'] ) );
-		if ( array_key_exists( 'product_id', $f ) ) $row['product_id'] = absint( $f['product_id'] );
+		// One product (product_id) or several (product_ids: list or "10, 11, 14"); product_id stays the first.
+		if ( array_key_exists( 'product_ids', $f ) || array_key_exists( 'product_id', $f ) ) {
+			$ids = AIA_Util::ids( array_key_exists( 'product_ids', $f ) ? $f['product_ids'] : $f['product_id'] );
+			$row['product_ids'] = AIA_Util::ids_db( $ids );
+			$row['product_id']  = $ids[0] ?? 0;
+		}
 		if ( array_key_exists( 'status', $f ) ) $row['status'] = $f['status'] === 'draft' ? 'draft' : 'live';
 
 		$merged = array_merge( $old ?: [ 'question_en' => '', 'question_ar' => '', 'answer_en' => '', 'answer_ar' => '' ], $row );
@@ -150,6 +155,12 @@ class AIA_Answers {
 		return $u ? (string) $u : (string) wp_get_attachment_url( $att_id );
 	}
 
+	/** @return int[] all products the answer is about (older rows: just product_id). */
+	public static function product_ids( array $a ): array {
+		$ids = AIA_Util::ids_from_db( $a['product_ids'] ?? '' );
+		return $ids ?: ( (int) $a['product_id'] ? [ (int) $a['product_id'] ] : [] );
+	}
+
 	// ── Output ──────────────────────────────────────────────────────────────
 
 	/** For the app / wp-admin. */
@@ -164,6 +175,7 @@ class AIA_Answers {
 			'answer_ar'    => (string) $a['answer_ar'],
 			'link_url'     => (string) $a['link_url'],
 			'product_id'   => (int) $a['product_id'],
+			'product_ids'  => self::product_ids( $a ),
 			'photo'        => $a['photo_id'] ? [ 'id' => (int) $a['photo_id'], 'url' => self::photo_url( (int) $a['photo_id'] ), 'thumb' => self::photo_url( (int) $a['photo_id'], 'thumbnail' ) ] : null,
 			'uses'         => (int) $a['uses'],
 			'last_used'    => AIA_Util::iso_db( $a['last_used'] ),
@@ -191,9 +203,11 @@ class AIA_Answers {
 		$p = [ 'type' => 'answer', 'answer_id' => (int) $a['id'] ];
 		if ( $a['photo_id'] ) $p['photo'] = self::photo_url( (int) $a['photo_id'] );
 		if ( $a['link_url'] ) $p['link'] = (string) $a['link_url'];
-		if ( $a['product_id'] && function_exists( 'wc_get_product' ) ) {
-			$card = AIA_Products::card( (int) $a['product_id'] );
-			if ( $card ) $p['items'] = [ $card ];
+		if ( function_exists( 'wc_get_product' ) ) {
+			foreach ( array_slice( self::product_ids( $a ), 0, 4 ) as $pid ) {
+				$card = AIA_Products::card( $pid );
+				if ( $card ) $p['items'][] = $card;
+			}
 		}
 		return $p;
 	}

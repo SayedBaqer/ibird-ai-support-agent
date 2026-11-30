@@ -66,6 +66,23 @@ class AIA_Util {
 		return $s;
 	}
 
+	/**
+	 * Product IDs from a list, "10, 11 14" or a single number → unique positive ints.
+	 * Stored as ",10,11,14," so one product can be found with LIKE '%,11,%'.
+	 */
+	public static function ids( $v ): array {
+		$list = is_array( $v ) ? $v : preg_split( '/[^0-9]+/', (string) $v, -1, PREG_SPLIT_NO_EMPTY );
+		return array_slice( array_values( array_unique( array_filter( array_map( 'absint', (array) $list ) ) ) ), 0, 50 );
+	}
+
+	public static function ids_db( array $ids ): string {
+		return $ids ? ',' . implode( ',', $ids ) . ',' : '';
+	}
+
+	public static function ids_from_db( ?string $s ): array {
+		return self::ids( (string) $s );
+	}
+
 	public static function lang( $v ): string {
 		return $v === 'ar' ? 'ar' : 'en';
 	}

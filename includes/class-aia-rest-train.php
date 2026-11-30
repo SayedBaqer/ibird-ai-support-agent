@@ -75,7 +75,7 @@ class AIA_Rest_Train {
 
 	// ── Knowledge notes + index ─────────────────────────────────────────────
 
-	const NOTE_FIELDS = [ 'title', 'body_en', 'body_ar', 'link_url', 'product_id', 'status' ];
+	const NOTE_FIELDS = [ 'title', 'body_en', 'body_ar', 'link_url', 'product_id', 'product_ids', 'status' ];
 
 	private static function note_fields( WP_REST_Request $req ): array {
 		$f = [];
@@ -195,7 +195,7 @@ class AIA_Rest_Train {
 	/** Only the fields actually sent are changed (partial updates). */
 	private static function fields( WP_REST_Request $req ): array {
 		$f = [];
-		foreach ( [ 'question_en', 'question_ar', 'answer_en', 'answer_ar', 'link_url', 'product_id', 'status' ] as $k ) {
+		foreach ( [ 'question_en', 'question_ar', 'answer_en', 'answer_ar', 'link_url', 'product_id', 'product_ids', 'status' ] as $k ) {
 			if ( $req->has_param( $k ) ) $f[ $k ] = $req->get_param( $k );
 		}
 		return $f;

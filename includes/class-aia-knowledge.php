@@ -81,11 +81,11 @@ class AIA_Knowledge {
 		foreach ( [ 'en', 'ar' ] as $l ) {
 			$body = trim( (string) $n[ 'body_' . $l ] );
 			if ( $body === '' ) continue;
-			self::store( 'note', $note_id, 'note', (string) $n['title'], (string) $n['link_url'], $body, (int) $n['product_id'], $l, false );
+			self::store( 'note', $note_id, 'note', (string) $n['title'], (string) $n['link_url'], $body, (int) $n['product_id'], $l, false, (string) ( $n['product_ids'] ?? '' ) );
 		}
 	}
 
-	private static function store( string $src, int $ref, string $type, string $title, string $url, string $body, int $product_id, string $lang, bool $replace = true ): void {
+	private static function store( string $src, int $ref, string $type, string $title, string $url, string $body, int $product_id, string $lang, bool $replace = true, string $product_ids = '' ): void {
 		global $wpdb;
 		$hash = md5( $type . '|' . $title . '|' . $url . '|' . $body . '|' . $lang );
 		if ( $replace ) {
@@ -97,6 +97,7 @@ class AIA_Knowledge {
 		foreach ( self::chunks( $body ) as $i => $chunk ) {
 			$wpdb->insert( self::t(), [
 				'source' => $src, 'ref_id' => $ref, 'chunk_no' => $i, 'type' => $type, 'product_id' => $product_id, 'lang' => $lang,
+				'product_ids' => $product_ids !== '' ? $product_ids : AIA_Util::ids_db( $product_id ? [ $product_id ] : [] ),
 				'title' => AIA_Util::cut( $title, 250 ), 'url' => substr( $url, 0, 255 ), 'body' => $chunk,
 				// The searchable column holds the same normalised, stemmed words the question is reduced to,
 				// so "الفقاسات" in a page and "فقاسة" in a question meet as "فقاس".
@@ -230,8 +231,8 @@ class AIA_Knowledge {
 	public static function for_product( int $product_id, int $limit = 2 ): array {
 		global $wpdb;
 		return (array) $wpdb->get_results( $wpdb->prepare(
-			'SELECT id, type, source, ref_id, product_id, lang, title, url, body FROM ' . self::t() . ' WHERE product_id = %d ORDER BY source = %s DESC, chunk_no ASC LIMIT %d',
-			$product_id, 'post', $limit
+			'SELECT id, type, source, ref_id, product_id, lang, title, url, body FROM ' . self::t() . ' WHERE product_id = %d OR product_ids LIKE %s ORDER BY source = %s DESC, chunk_no ASC LIMIT %d',
+			$product_id, '%,' . $product_id . ',%', 'post', $limit
 		), ARRAY_A );
 	}
 
@@ -258,7 +259,11 @@ class AIA_Knowledge {
 		if ( array_key_exists( 'title', $f ) ) $row['title'] = AIA_Util::cut( sanitize_text_field( (string) $f['title'] ), 190 );
 		foreach ( [ 'body_en', 'body_ar' ] as $k ) if ( array_key_exists( $k, $f ) ) $row[ $k ] = trim( sanitize_textarea_field( (string) $f[ $k ] ) );
 		if ( array_key_exists( 'link_url', $f ) ) $row['link_url'] = esc_url_raw( (string) $f['link_url'] );
-		if ( array_key_exists( 'product_id', $f ) ) $row['product_id'] = absint( $f['product_id'] );
+		if ( array_key_exists( 'product_ids', $f ) || array_key_exists( 'product_id', $f ) ) {
+			$ids = AIA_Util::ids( array_key_exists( 'product_ids', $f ) ? $f['product_ids'] : $f['product_id'] );
+			$row['product_ids'] = AIA_Util::ids_db( $ids );
+			$row['product_id']  = $ids[0] ?? 0;
+		}
 		if ( array_key_exists( 'status', $f ) ) $row['status'] = $f['status'] === 'draft' ? 'draft' : 'live';
 		$m = array_merge( $old ?: [ 'title' => '', 'body_en' => '', 'body_ar' => '' ], $row );
 		if ( trim( (string) $m['title'] ) === '' ) return new WP_Error( 'aiagent_bad_note', 'Give the note a title.', [ 'status' => 400 ] );
@@ -300,7 +305,7 @@ class AIA_Knowledge {
 		return [
 			'id' => (int) $n['id'], 'status' => (string) $n['status'], 'title' => (string) $n['title'],
 			'body_en' => (string) $n['body_en'], 'body_ar' => (string) $n['body_ar'], 'link_url' => (string) $n['link_url'],
-			'product_id' => (int) $n['product_id'], 'updated_at' => AIA_Util::iso_db( $n['updated_at'] ), 'updated_by' => $u ? $u->display_name : '',
+			'product_id' => (int) $n['product_id'], 'product_ids' => AIA_Util::ids_from_db( $n['product_ids'] ?? '' ) ?: ( (int) $n['product_id'] ? [ (int) $n['product_id'] ] : [] ), 'updated_at' => AIA_Util::iso_db( $n['updated_at'] ), 'updated_by' => $u ? $u->display_name : '',
 		];
 	}
 }
