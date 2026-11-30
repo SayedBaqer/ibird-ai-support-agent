@@ -31,6 +31,8 @@ class AIA_Settings {
 			'limit_lookups_hour'   => 5,
 			'limit_handoffs_day'   => 5,
 			'limit_convs_day'      => 15,
+			'match_high'           => 60,               // % overlap for a saved answer to be sent as is
+			'match_low'            => 35,               // % overlap to offer it as "Did you mean"
 			'retention_days'       => 180,
 			'delete_on_uninstall'  => 0,
 		];

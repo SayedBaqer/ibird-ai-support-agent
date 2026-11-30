@@ -72,6 +72,8 @@
 			'.card .ca{display:flex;gap:6px;margin-top:2px;flex-wrap:wrap}' +
 			'.lnk{display:inline-block;text-decoration:none;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;border:1px solid ' + c + ';color:' + c + ';background:#fff;cursor:pointer}' +
 			'.lnk.fill{background:' + c + ';color:#fff}' +
+			'.ph{display:block;max-width:100%;max-height:220px;border-radius:10px;margin-top:8px;object-fit:cover}' +
+			'.chips{display:flex;flex-wrap:wrap;gap:6px;align-self:stretch}.chips .sys{width:100%;text-align:start;padding:0}' +
 			'.wa{display:flex;width:max-content;max-width:100%;align-items:center;gap:6px;background:#25d366;color:#fff;border:0;text-decoration:none;border-radius:10px;padding:8px 12px;font-weight:600;font-size:13px;margin-top:6px}' +
 			'.frm{align-self:stretch;background:#fff;border:1px solid #e6e8eb;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}' +
 			'.frm input{font:inherit;padding:9px 10px;border:1px solid #cfd3d8;border-radius:8px;width:100%;background:#fff;color:#1d1d1f}' +
@@ -184,7 +186,27 @@
 		else if (p.type === 'shop' && p.shop_url) b.appendChild(h('div', {}, [h('a', { 'class': 'lnk', href: p.shop_url, target: '_top', text: t('browse_all') })]));
 		else if (p.type === 'whatsapp') b.appendChild(waButton(p.url));
 		else if (p.type === 'form' && m.id === lastAiId()) frag.appendChild(formNode(p.form));
+		else if (p.type === 'answer') {
+			if (p.photo) b.appendChild(h('a', { href: p.photo, target: '_blank', rel: 'noopener' }, [h('img', { 'class': 'ph', src: p.photo, alt: '', loading: 'lazy' })]));
+			if (p.link) b.appendChild(h('div', {}, [h('a', { 'class': 'lnk', href: p.link, target: '_top', text: t('open_link') })]));
+			if (p.items) frag.appendChild(renderCards({ items: p.items }));
+		}
+		if (p.suggest && p.suggest.length && m.id === lastAiId()) frag.appendChild(renderChips(p.suggest, p.type !== 'suggest'));
 		return frag;
+	}
+
+	/** "Did you mean" chips; tapping one shows that saved answer. */
+	function renderChips(list, withLabel) {
+		var box = h('div', { 'class': 'chips' }, [withLabel ? h('span', { 'class': 'sys', text: t('did_you_mean') }) : null]);
+		list.forEach(function (s) {
+			box.appendChild(h('button', { 'class': 'q', type: 'button', text: s.q, on: { click: function (e) {
+				e.target.disabled = true;
+				ensureConv().then(function () {
+					return api('POST', 'widget/conversations/' + S.key + '/answer', { answer_id: s.id, client_uuid: uuid(), after: S.lastId });
+				}).then(apply).catch(function (er) { e.target.disabled = false; showError(er.message); });
+			} } }));
+		});
+		return box;
 	}
 
 	function lastAiId() {

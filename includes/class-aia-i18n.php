@@ -21,7 +21,7 @@ class AIA_I18n {
 			'online', 'offline', 'back_at', 'whatsapp', 'keep_waiting', 'busy', 'name', 'mobile', 'serial_or_number',
 			'order_number', 'check', 'submit', 'cancel', 'view', 'add_to_cart', 'choose_options', 'in_stock', 'out_of_stock',
 			'close', 'error_network', 'open_chat', 'browse_all', 'you', 'team', 'assistant', 'offline_hint', 'required',
-			'new_chat', 'ask_search', 'ask_warranty', 'ask_order', 'handoff_ask', 'greeting' ];
+			'new_chat', 'did_you_mean', 'open_link', 'ask_search', 'ask_warranty', 'ask_order', 'handoff_ask', 'greeting' ];
 		$out = [];
 		foreach ( [ 'en', 'ar' ] as $l ) {
 			foreach ( $keys as $k ) $out[ $l ][ $k ] = self::t( $k, $l );
@@ -70,6 +70,7 @@ class AIA_I18n {
 				'assistant'          => 'Assistant',
 				'required'           => 'Please fill in both fields.',
 				'new_chat'           => 'New chat',
+				'open_link'          => 'Open link',
 				// Replies
 				'greeting'           => 'Hi! I can find products, check your warranty or order, or connect you with our team.',
 				'ask_search'         => 'What are you looking for? You can add a budget, e.g. “incubator under 60”.',
@@ -91,6 +92,7 @@ class AIA_I18n {
 				'order_status'       => 'Order #%1$s from %2$s: %3$s.',
 				'order_items'        => 'Items: %s',
 				'fallback'           => 'I can’t answer that yet. Try the buttons below, or talk to our team.',
+				'did_you_mean'       => 'Did you mean:',
 				'handoff_connecting' => 'Thanks %s! Your chat is with our team now. Someone will reply here shortly.',
 				'staff_joined'       => '%s joined the chat.',
 				'chat_closed'        => 'This chat was closed by our team. You can still ask me anything.',
@@ -145,6 +147,7 @@ class AIA_I18n {
 				'assistant'          => 'المساعد',
 				'required'           => 'يرجى تعبئة الحقلين.',
 				'new_chat'           => 'محادثة جديدة',
+				'open_link'          => 'فتح الرابط',
 				'greeting'           => 'مرحباً! أستطيع البحث عن المنتجات، والتحقق من الضمان أو الطلب، أو تحويلك إلى فريقنا.',
 				'ask_search'         => 'عن ماذا تبحث؟ يمكنك ذكر الميزانية، مثال: «فقاسة أقل من 60».',
 				'ask_warranty'       => 'أدخل الرقم التسلسلي (على ملصق الجهاز) أو رقم الفاتورة / الطلب، ورقم الهاتف المستخدم عند الشراء.',
@@ -165,6 +168,7 @@ class AIA_I18n {
 				'order_status'       => 'الطلب #%1$s بتاريخ %2$s: %3$s.',
 				'order_items'        => 'المنتجات: %s',
 				'fallback'           => 'لا أستطيع الإجابة على هذا بعد. جرّب الأزرار أدناه أو تحدث مع فريقنا.',
+				'did_you_mean'       => 'هل تقصد:',
 				'handoff_connecting' => 'شكراً %s! تم تحويل محادثتك إلى فريقنا، وسيرد عليك أحدهم هنا قريباً.',
 				'staff_joined'       => 'انضم %s إلى المحادثة.',
 				'chat_closed'        => 'أغلق فريقنا هذه المحادثة. يمكنك سؤالي عن أي شيء.',

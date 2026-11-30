@@ -10,13 +10,142 @@ class AIA_Admin {
 	public static function init(): void {
 		add_action( 'admin_menu', [ __CLASS__, 'menu' ] );
 		add_action( 'admin_post_aiagent_save_settings', [ __CLASS__, 'save_settings' ] );
+		add_action( 'admin_post_aiagent_save_answer', [ __CLASS__, 'save_answer' ] );
+		add_action( 'admin_post_aiagent_delete_answer', [ __CLASS__, 'delete_answer' ] );
 		add_action( 'admin_enqueue_scripts', [ __CLASS__, 'assets' ] );
 	}
 
 	public static function menu(): void {
 		add_menu_page( 'AI Support', 'AI Support', 'manage_woocommerce', 'aiagent-inbox', [ __CLASS__, 'page_inbox' ], 'dashicons-format-chat', 57 );
 		add_submenu_page( 'aiagent-inbox', 'Inbox', 'Inbox', 'manage_woocommerce', 'aiagent-inbox', [ __CLASS__, 'page_inbox' ] );
+		add_submenu_page( 'aiagent-inbox', 'Saved answers', 'Answers', 'manage_woocommerce', 'aiagent-answers', [ __CLASS__, 'page_answers' ] );
 		add_submenu_page( 'aiagent-inbox', 'AI Support settings', 'Settings', 'manage_options', 'aiagent-settings', [ __CLASS__, 'page_settings' ] );
+	}
+
+	// ── Saved answers ───────────────────────────────────────────────────────
+
+	public static function page_answers(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) wp_die( 'Access denied.' );
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+		$edit = isset( $_GET['edit'] ) ? sanitize_key( wp_unslash( $_GET['edit'] ) ) : '';
+		$msg  = isset( $_GET['aia_msg'] ) ? sanitize_text_field( wp_unslash( $_GET['aia_msg'] ) ) : '';
+		echo '<div class="wrap"><h1 class="wp-heading-inline">AI Support · Saved answers</h1> ';
+		echo '<a class="page-title-action" href="' . esc_url( admin_url( 'admin.php?page=aiagent-answers&edit=new' ) ) . '">Add answer</a><hr class="wp-header-end">';
+		if ( $msg === 'saved' ) echo '<div class="notice notice-success"><p>Saved.</p></div>';
+		elseif ( $msg === 'deleted' ) echo '<div class="notice notice-success"><p>Deleted.</p></div>';
+		elseif ( $msg !== '' ) echo '<div class="notice notice-error"><p>' . esc_html( $msg ) . '</p></div>';
+
+		if ( $edit !== '' ) {
+			self::answer_form( $edit === 'new' ? null : AIA_Answers::get( (int) $edit ), isset( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : '', isset( $_GET['lang'] ) && $_GET['lang'] === 'ar' ? 'ar' : 'en' );
+			echo '</div>';
+			return;
+		}
+
+		// Try a question.
+		$try = isset( $_GET['try'] ) ? sanitize_text_field( wp_unslash( $_GET['try'] ) ) : '';
+		echo '<form method="get" style="margin:12px 0"><input type="hidden" name="page" value="aiagent-answers">';
+		echo '<input type="search" name="try" class="regular-text" placeholder="Try a customer question…" value="' . esc_attr( $try ) . '"> ';
+		submit_button( 'Test', 'secondary', '', false );
+		echo '</form>';
+		if ( $try !== '' ) {
+			$d = AIA_Rest_Widget::decide( null, $try, '', preg_match( '/\p{Arabic}/u', $try ) ? 'ar' : 'en' );
+			$m = AIA_Answers::match( $try );
+			echo '<div class="notice notice-info inline"><p><strong>Customer would get (' . esc_html( $d['layer'] ) . '):</strong> ' . nl2br( esc_html( $d['text'] ) ) . '</p>';
+			if ( $m['best'] ) echo '<p class="description">Closest saved answer: #' . (int) $m['best']['id'] . ' “' . esc_html( AIA_Answers::title( $m['best'], 'en' ) ?: AIA_Answers::title( $m['best'], 'ar' ) ) . '”, match ' . (int) round( $m['score'] * 100 ) . '% (sent as is from ' . (int) AIA_Settings::get( 'match_high' ) . '%, suggested from ' . (int) AIA_Settings::get( 'match_low' ) . '%).</p>';
+			echo '</div>';
+		}
+
+		// To teach.
+		$req = new WP_REST_Request( 'GET' );
+		$todo = AIA_Rest_Train::unanswered( $req )->get_data();
+		if ( $todo ) {
+			echo '<h2>To teach <span class="count">(' . count( $todo ) . ')</span></h2><table class="widefat striped" style="max-width:900px"><tbody>';
+			foreach ( array_slice( $todo, 0, 10 ) as $g ) {
+				$teach = admin_url( 'admin.php?page=aiagent-answers&edit=new&lang=' . $g['lang'] . '&q=' . rawurlencode( $g['text'] ) );
+				echo '<tr><td>' . esc_html( $g['text'] ) . '</td><td style="width:70px">×' . (int) $g['count'] . '</td><td style="width:90px"><a class="button button-small" href="' . esc_url( $teach ) . '">Teach</a></td></tr>';
+			}
+			echo '</tbody></table>';
+		}
+
+		// List.
+		$q = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
+		$r = AIA_Answers::search( $q, '', 1, 200 );
+		echo '<h2>Answers <span class="count">(' . (int) $r['total'] . ')</span></h2>';
+		echo '<form method="get"><input type="hidden" name="page" value="aiagent-answers"><input type="search" name="s" value="' . esc_attr( $q ) . '" placeholder="Search answers"> ';
+		submit_button( 'Search', 'secondary', '', false );
+		echo '</form><table class="widefat striped" style="margin-top:8px"><thead><tr><th>Question</th><th>Answer</th><th>Photo</th><th>Status</th><th>Used</th><th></th></tr></thead><tbody>';
+		if ( ! $r['rows'] ) echo '<tr><td colspan="6">No saved answers yet. Add one, or use “Save as answer” on a team reply in the iBird app.</td></tr>';
+		foreach ( $r['rows'] as $a ) {
+			$row = AIA_Answers::app_row( $a );
+			$qs  = array_merge( $row['question_en'], $row['question_ar'] );
+			echo '<tr><td><strong>' . esc_html( $qs[0] ?? '' ) . '</strong>' . ( count( $qs ) > 1 ? '<br><span class="description">+' . ( count( $qs ) - 1 ) . ' more wording(s)</span>' : '' ) . '</td>';
+			echo '<td>' . esc_html( AIA_Util::cut( $row['answer_en'] ?: $row['answer_ar'], 120 ) ) . '</td>';
+			echo '<td>' . ( $row['photo'] ? '<img src="' . esc_url( $row['photo']['thumb'] ) . '" style="width:44px;height:44px;object-fit:cover;border-radius:4px" alt="">' : '' ) . '</td>';
+			echo '<td>' . esc_html( $row['status'] ) . '</td><td>' . (int) $row['uses'] . '</td>';
+			echo '<td><a href="' . esc_url( admin_url( 'admin.php?page=aiagent-answers&edit=' . $row['id'] ) ) . '">Edit</a></td></tr>';
+		}
+		echo '</tbody></table></div>';
+		// phpcs:enable
+	}
+
+	private static function answer_form( ?array $a, string $prefill_q, string $prefill_lang ): void {
+		$row = $a ? AIA_Answers::app_row( $a ) : [ 'id' => 0, 'status' => 'live', 'question_en' => [], 'question_ar' => [], 'answer_en' => '', 'answer_ar' => '', 'link_url' => '', 'product_id' => 0, 'photo' => null ];
+		if ( ! $a && $prefill_q !== '' ) $row[ 'question_' . $prefill_lang ] = [ $prefill_q ];
+		?>
+		<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="aiagent_save_answer">
+			<input type="hidden" name="id" value="<?php echo (int) $row['id']; ?>">
+			<?php wp_nonce_field( 'aiagent_save_answer' ); ?>
+			<table class="form-table">
+				<tr><th>Customer asks (English)</th><td><textarea name="question_en" rows="3" class="large-text" placeholder="How long is the warranty?&#10;Warranty period"><?php echo esc_textarea( implode( "\n", $row['question_en'] ) ); ?></textarea><p class="description">One wording per line. More wordings = better matching.</p></td></tr>
+				<tr><th>Customer asks (Arabic)</th><td><textarea name="question_ar" rows="3" class="large-text" dir="rtl" placeholder="كم مدة الضمان؟"><?php echo esc_textarea( implode( "\n", $row['question_ar'] ) ); ?></textarea></td></tr>
+				<tr><th>Our answer (English)</th><td><textarea name="answer_en" rows="4" class="large-text"><?php echo esc_textarea( $row['answer_en'] ); ?></textarea></td></tr>
+				<tr><th>Our answer (Arabic)</th><td><textarea name="answer_ar" rows="4" class="large-text" dir="rtl"><?php echo esc_textarea( $row['answer_ar'] ); ?></textarea><p class="description">Fill one or both. If one is empty, the other language is sent.</p></td></tr>
+				<tr><th>Photo</th><td>
+					<?php if ( $row['photo'] ) : ?><img src="<?php echo esc_url( $row['photo']['thumb'] ); ?>" style="width:90px;height:90px;object-fit:cover;border-radius:6px;display:block;margin-bottom:6px" alt=""><label><input type="checkbox" name="remove_photo" value="1"> Remove photo</label><br><?php endif; ?>
+					<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></td></tr>
+				<tr><th>Link</th><td><input type="url" name="link_url" value="<?php echo esc_attr( $row['link_url'] ); ?>" class="regular-text" placeholder="https://… (manual, video, page)"></td></tr>
+				<tr><th>Product ID</th><td><input type="number" name="product_id" value="<?php echo (int) $row['product_id'] ?: ''; ?>" class="small-text"> <span class="description">Optional: shows this product's card with the answer.</span></td></tr>
+				<tr><th>Status</th><td><select name="status"><option value="live" <?php selected( $row['status'], 'live' ); ?>>Live: used on the website</option><option value="draft" <?php selected( $row['status'], 'draft' ); ?>>Draft: not used yet</option></select></td></tr>
+			</table>
+			<?php submit_button( $row['id'] ? 'Save answer' : 'Add answer' ); ?>
+		</form>
+		<?php if ( $row['id'] ) : ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Delete this answer?')">
+				<input type="hidden" name="action" value="aiagent_delete_answer"><input type="hidden" name="id" value="<?php echo (int) $row['id']; ?>">
+				<?php wp_nonce_field( 'aiagent_delete_answer' ); submit_button( 'Delete answer', 'delete', '', false ); ?>
+			</form>
+		<?php endif;
+	}
+
+	public static function save_answer(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) wp_die( 'Access denied.' );
+		check_admin_referer( 'aiagent_save_answer' );
+		$p  = wp_unslash( $_POST );
+		$id = absint( $p['id'] ?? 0 );
+		$r  = AIA_Answers::save( $id, [
+			'question_en' => (string) ( $p['question_en'] ?? '' ), 'question_ar' => (string) ( $p['question_ar'] ?? '' ),
+			'answer_en'   => (string) ( $p['answer_en'] ?? '' ),   'answer_ar'   => (string) ( $p['answer_ar'] ?? '' ),
+			'link_url'    => (string) ( $p['link_url'] ?? '' ),    'product_id'  => absint( $p['product_id'] ?? 0 ),
+			'status'      => (string) ( $p['status'] ?? 'live' ),
+		], get_current_user_id() );
+		$back = admin_url( 'admin.php?page=aiagent-answers' );
+		if ( is_wp_error( $r ) ) { wp_safe_redirect( add_query_arg( [ 'edit' => $id ?: 'new', 'aia_msg' => rawurlencode( $r->get_error_message() ) ], $back ) ); exit; }
+		if ( ! empty( $p['remove_photo'] ) ) AIA_Answers::remove_photo( (int) $r['id'], get_current_user_id() );
+		if ( ! empty( $_FILES['photo']['name'] ) ) {
+			$ph = AIA_Answers::set_photo( (int) $r['id'], $_FILES['photo'], get_current_user_id() ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+			if ( is_wp_error( $ph ) ) { wp_safe_redirect( add_query_arg( [ 'edit' => (int) $r['id'], 'aia_msg' => rawurlencode( $ph->get_error_message() ) ], $back ) ); exit; }
+		}
+		wp_safe_redirect( add_query_arg( 'aia_msg', 'saved', $back ) );
+		exit;
+	}
+
+	public static function delete_answer(): void {
+		if ( ! current_user_can( 'manage_woocommerce' ) ) wp_die( 'Access denied.' );
+		check_admin_referer( 'aiagent_delete_answer' );
+		AIA_Answers::delete( absint( $_POST['id'] ?? 0 ) );
+		wp_safe_redirect( admin_url( 'admin.php?page=aiagent-answers&aia_msg=deleted' ) );
+		exit;
 	}
 
 	public static function assets( string $hook ): void {

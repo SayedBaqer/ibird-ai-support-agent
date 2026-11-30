@@ -81,13 +81,76 @@ The website widget reads the same state from a public route (no auth, cached for
 |---|---|
 | `GET /widget/status` | `{online, state, next_open_at, whatsapp_url}`. No staff names |
 
+## 5. Training the assistant from the app
+
+The assistant learns from **saved answers**: a question (several wordings, English and/or Arabic)
+and the team's exact reply, with an optional photo, link and product. The website sends a saved
+answer word for word when a customer's question matches it closely, and offers it as a
+*"Did you mean …?"* chip when it is only close. No AI is involved, so a new answer works on the
+website the moment it is saved.
+
+Any staff member can train. GET routes carry `ETag` / `X-Ibird-Hash` and answer **304** to
+`X-Ibird-Have` / `If-None-Match`, like the app's other screens.
+
+| Method & path | Returns / does |
+|---|---|
+| `GET /app/answers?q=&status=live\|draft&page=&per_page=` | `{items: [Answer], total, page, pages}`, drafts first, then newest |
+| `POST /app/answers` `{question_en: [..], question_ar: [..], answer_en, answer_ar, link_url, product_id, status}` | Creates; **201** with the Answer. Needs one wording and one answer text (either language). Wordings may also be one string with a line per wording |
+| `GET /app/answers/{id}` | One Answer |
+| `POST /app/answers/{id}` (also `PUT`/`PATCH`) | Changes only the fields sent, e.g. `{status: "live"}` to publish a draft |
+| `DELETE /app/answers/{id}` | Deletes the answer and its photo |
+| `POST /app/answers/{id}/photo` | Multipart field `photo`, **or** the raw image as the body with `Content-Type: image/jpeg\|png\|webp`. Max 8 MB; replaces the previous photo. Send JPEG from the camera (not HEIC) |
+| `DELETE /app/answers/{id}/photo` | Removes the photo |
+| `POST /app/answers/from-message` `{message_id}` | **Save as answer** on a team reply in a chat: creates a **draft** whose question is the customer's message before it and whose answer is that reply, in the chat's language. **201** with the Answer, ready to edit |
+| `GET /app/teach/unanswered?days=30` | **To teach**: `[{key, text, lang, count, last_at, conversation_id, message_id}]`, customer questions the assistant couldn't answer, grouped by wording, most frequent first. A question drops off by itself once a live answer covers it |
+| `POST /app/teach/dismiss` `{key}` | Hides one To-teach item for good |
+| `POST /app/test` `{text, lang, intent?}` | **Try it**: what a customer would get now, nothing saved. `{layer, text, payload, unanswered, answer_id, candidates: [{id, question, score}], thresholds: {send, suggest}}`. `layer` is `answer`, `suggest`, `search`, `button`, `handoff` or `fallback` |
+
+`Answer` = `{id, status, question_en: [..], question_ar: [..], answer_en, answer_ar, link_url, product_id, photo: {id, url, thumb} | null, uses, last_used, source_conversation_id, updated_at, updated_by}`.
+
+Matching (for the Try-it screen's explanation): words are compared after removing common words and
+unifying Arabic letter forms. An answer is **sent as is** from `match_high` % overlap (default 60) when
+at least two words are shared, and **suggested** from `match_low` % (default 35). Adding more wordings
+is the easiest way to make an answer match more often.
+
+## 6. Managing the assistant from the app
+
+| Method & path | Who | Returns / does |
+|---|---|---|
+| `GET /app/settings` | staff | `{enabled, brand_name, greeting_en, greeting_ar, offline_en, offline_ar, whatsapp_number, wait_minutes, notify_email, synonyms, match_high, match_low, hide_on_checkout, defaults: {greeting_en, …}, can_edit, warranty, push_ready}`. Empty texts mean "use the default" shown in `defaults` |
+| `POST /app/settings` | admin | Changes only the fields sent; answers with the new settings. `synonyms` is the product-search word list, one rule per line: `word, word => category-slug` |
+| `GET /app/stats?days=7` | staff | `{days, chats, customer_messages, handoffs, unanswered, replies_by_layer: {answer, search, warranty, order, suggest, fallback, …}, answers_live, answers_draft, top_answers: [{id, question, uses}]}` |
+
+Working hours, holidays and the WhatsApp number also save through `POST /app/availability/settings` (§4).
+
 ## What the app will do once these exist
 
-- A **Support** screen: hand-offs waiting, then *My chats*, then all chats; search by reference.
+**Support tab**
+
+- **Chats**: hand-offs waiting, then *My chats*, then all chats; search by reference.
 - One-to-one chat with the customer. Replies are sent through the outbox, so they also work
-  when briefly offline.
+  when briefly offline. Long-press a team reply → **Save as answer** (§5, `from-message`) → editor.
 - Tapping a `support` notification opens that conversation.
 - *Customer left* badge with a **Continue on WhatsApp** button.
 - **Availability** controls: status banner, Stop, Snooze (15 min / 30 min / 1 h / 2 h / until next
   opening / custom), Resume, my on-duty switch; working hours and holidays for admins.
-- *Save as case* on a resolved chat.
+
+**Train tab**
+
+- **To teach** list at the top with a count badge. Tap one → answer editor with the question filled
+  in (in its language); swipe to dismiss.
+- **Answers** list with search and a Live / Draft filter; drafts from chats show first.
+- **Answer editor**: wordings as a list of chips (add / remove), answer text in English and Arabic
+  (either may be empty), photo from the camera or library, optional link and product, Live / Draft switch.
+- **Try it**: a text box and EN / ع switch; shows the reply exactly as a customer would see it, which
+  layer answered, and the closest saved answers with their match %. One tap from a poor result to
+  "Teach this".
+
+**Manage tab** (admins edit, staff read)
+
+- This week's numbers from `/app/stats`: chats, answered by saved answers / search / checks,
+  hand-offs, unanswered; top answers.
+- Settings: greeting and offline texts (EN / AR, with the defaults as placeholders), WhatsApp number,
+  wait limit, product-search words, how strict matching is (two sliders), chat on the website on/off.
+
+*Save as case* (photo Case Library) comes with Phase 3.

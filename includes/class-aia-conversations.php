@@ -88,6 +88,11 @@ class AIA_Conversations {
 		return $id;
 	}
 
+	public static function set_layer( int $message_id, string $layer ): void {
+		global $wpdb;
+		$wpdb->update( self::tm(), [ 'layer' => $layer ], [ 'id' => $message_id ] );
+	}
+
 	public static function uuid_exists( string $client_uuid ): bool {
 		if ( $client_uuid === '' ) return false;
 		global $wpdb;

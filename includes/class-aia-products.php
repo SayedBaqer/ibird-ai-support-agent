@@ -80,14 +80,18 @@ class AIA_Products {
 	/**
 	 * Runs the search, relaxing it step by step when nothing matches:
 	 * full phrase → each word on its own → filters only.
+	 * `relaxed` is true when results came only from a relaxed step, i.e. they may not be
+	 * what a typed question was about ("Can I return an opened incubator?").
 	 *
-	 * @return array{items:array[], parsed:array, shop_url:string}
+	 * @return array{items:array[], parsed:array, shop_url:string, relaxed:bool}
 	 */
 	public static function search( string $q ): array {
 		$p = self::parse( $q );
 		$items = [];
+		$relaxed = false;
 		if ( class_exists( 'WooCommerce' ) ) {
 			$ids = self::query( $p, $p['term'] );
+			$full = (bool) $ids;
 			if ( ! $ids && $p['term'] !== '' ) {
 				$sku = function_exists( 'wc_get_product_id_by_sku' ) ? (int) wc_get_product_id_by_sku( trim( $q ) ) : 0;
 				if ( $sku ) $ids = [ $sku ];
@@ -104,13 +108,14 @@ class AIA_Products {
 			if ( ! $ids && $p['term'] !== '' && ( $p['category'] !== '' || $p['max'] !== null || $p['min'] !== null ) ) {
 				$ids = self::query( $p, '' );
 			}
+			$relaxed = $ids && ! $full;
 			foreach ( $ids as $id ) {
 				$card = self::card( (int) $id );
 				if ( $card ) $items[] = $card;
 			}
 		}
 		$shop_args = [ 'post_type' => 'product', 's' => $q !== '' ? $q : ' ' ];
-		return [ 'items' => $items, 'parsed' => $p, 'shop_url' => add_query_arg( $shop_args, home_url( '/' ) ) ];
+		return [ 'items' => $items, 'parsed' => $p, 'shop_url' => add_query_arg( $shop_args, home_url( '/' ) ), 'relaxed' => $relaxed ];
 	}
 
 	/** @return int[] */

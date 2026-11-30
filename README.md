@@ -1,7 +1,7 @@
 # ibird-ai-support-agent
 AI Support Agent WordPress plugin — iBird Bahrain
 
-## Status: Phase 1 (no AI calls yet)
+## Status: Phase 1 + 1b (no AI calls yet)
 
 Website support chat that answers without Gemini, plus live hand-off to the team:
 
@@ -11,9 +11,11 @@ Website support chat that answers without Gemini, plus live hand-off to the team
 - **My order**: WooCommerce order status by order number + mobile.
 - **Talk to a person**: hand-off to the team when chat is open, with push to the iBird app (iStock Suite `ISB_Push`) and an optional e-mail copy. Otherwise a **WhatsApp** button with the chat reference prefilled.
 - **Availability**: working hours, holidays, stop, snooze and on-duty, controlled from the iBird app (REST) or wp-admin.
-- **wp-admin**: *AI Support → Inbox* (reply, release, close, continue on WhatsApp, availability bar) and *Settings*.
+- **Saved answers** (taught from the iBird app or wp-admin): question wordings + your exact reply in EN / AR, with an optional photo, link or product. Sent word for word on a close match; offered as *"Did you mean …?"* chips when nearly close.
+- **Training from the iPhone app** ([APP-INTEGRATION §5–6](docs/APP-INTEGRATION.md)): *Save as answer* on a team reply, *To teach* (questions the assistant couldn't answer), *Try it*, answer editor with camera photo, settings and stats.
+- **wp-admin**: *AI Support → Inbox* (reply, release, close, continue on WhatsApp, availability bar), *Answers* (list, editor, To teach, Try a question) and *Settings*.
 
-Gemini answers, approved answers and the photo Case Library are Phases 2–3 ([SPEC-v3](docs/SPEC-v3.md) §14).
+Gemini answers and the photo Case Library are Phases 2–3 ([SPEC-v3](docs/SPEC-v3.md) §14).
 
 ## Requirements
 

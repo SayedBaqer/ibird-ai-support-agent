@@ -2,8 +2,8 @@
 /**
  * Plugin Name:  iBird AI Support Agent
  * Plugin URI:   https://github.com/SayedBaqer/ibird-ai-support-agent
- * Description:  Website support chat for iBird: product search, warranty and order checks from iStock Suite / WooCommerce, and live hand-off to the iBird app with working hours, snooze and a WhatsApp fallback.
- * Version:      0.1.0
+ * Description:  Website support chat for iBird: saved answers taught from the iBird app, product search, warranty and order checks from iStock Suite / WooCommerce, and live hand-off to the iBird app with working hours, snooze and a WhatsApp fallback.
+ * Version:      0.2.0
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:       Sayed Baqer
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'AIA_VERSION', '0.1.0' );
+define( 'AIA_VERSION', '0.2.0' );
 define( 'AIA_FILE', __FILE__ );
 define( 'AIA_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AIA_URL', plugin_dir_url( __FILE__ ) );
@@ -39,6 +39,7 @@ add_action( 'plugins_loaded', function () {
 
 	add_action( 'rest_api_init', [ 'AIA_Rest_Widget', 'register_routes' ] );
 	add_action( 'rest_api_init', [ 'AIA_Rest_App', 'register_routes' ] );
+	add_action( 'rest_api_init', [ 'AIA_Rest_Train', 'register_routes' ] );
 
 	AIA_Widget::init();
 	AIA_Conversations::init();

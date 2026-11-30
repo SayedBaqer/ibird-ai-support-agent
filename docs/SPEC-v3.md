@@ -145,16 +145,16 @@ Free tier: steps 2–4 use **Flash** (~20 requests a day), only for staff.
 - Stored in a private folder (no direct URL), served to staff through an authenticated route.
 - Deleted after 30 days, unless the customer ticked **"You may use this photo to help other customers"** and staff added it to a case.
 
-## 5. Approved answers (from v2, matched without quota)
+## 5. Saved answers (built; taught from the iBird app, no quota)
 
-- Table of question variants and answers in EN and AR, kept verbatim.
-- Matching uses **MySQL FULLTEXT** on a normalised copy of the text. Arabic normalisation: remove diacritics; أ إ آ → ا; ى → ي; ة → ه.
-- Decision on the top hit by token overlap with the question:
-  - high (start at 0.6) → send the approved answer verbatim
-  - middle (0.35–0.6) → give it to Flash-Lite as the top source with "keep this wording"
-  - low → normal step 5
-- Tune both thresholds from the logs in the first month; Arabic may need its own pair.
-- Teach loop as in v2: wrong rating → correction → draft; human answer in a hand-off → draft; weekly list of unanswered questions.
+- Table `aiagent_answers`: question wordings in EN and AR, answers in EN and AR (either may be empty; the other language is sent), optional photo, link and product card, live/draft, use count.
+- Matching in PHP over a cached word index of live answers (no FULLTEXT, which handles short text and Arabic poorly): normalise (remove diacritics and tatweel; أ إ آ → ا; ى → ي; ة → ه; Arabic-Indic digits), drop common EN/AR words, strip light prefixes/suffixes (ال، وال، بال، لل; ات، ين، ها …; English plural), then the Dice overlap of word sets against each wording.
+- Decision on the top hit:
+  - from `match_high` (default 60 %) **and** at least two shared words → send the saved answer verbatim
+  - from `match_low` (default 35 %) → "Did you mean …?" chips (up to 3); tapping one sends that answer
+  - below → the rest of the ladder; in Phase 2 a close answer becomes Flash-Lite's top source with "keep this wording"
+- **Teaching loop, all from the app** (docs/APP-INTEGRATION.md §5): *Save as answer* on a team reply in a chat → draft; *To teach* lists unanswered questions grouped by wording (they drop off once an answer covers them); *Try it* shows what a customer would get and the match %.
+- Both thresholds are settings (app *Manage* tab); tune them from *Try it* and the To-teach list in the first month.
 
 ## 6. Answer only from our data (adapted for the own index)
 
@@ -335,7 +335,11 @@ Each phase ships something usable; move on only when its gate passes.
 1. **Zero-AI support and live chat** — plugin scaffold, settings, widget (EN/AR/RTL), quick buttons, item search with product cards, warranty check via `isb_bridge()`, hand-off with `aiagent_*` actions, app routes, availability (hours, holidays, stop, snooze, on-duty), WhatsApp fallback.
    - Needs **no Gemini at all**.
    - Gate: a staff member snoozes chat from the app and the website shows the WhatsApp button within a minute; a verified customer sees the right warranty date; a hand-off reaches the phone and a 1:1 chat works both ways.
-2. **Knowledge and Gemini answers** — own index (sync products, pages, posts, manuals), Arabic normalisation, approved answers, Flash-Lite with structured output, source gate, quota guard and degraded mode.
+   - **Built** (plugin 0.1.0).
+1b. **Training and management from the app** — saved answers with photo, "Did you mean" chips, Save as answer from a chat, To teach, Try it, settings and stats routes; wp-admin Answers page. Still no Gemini.
+   - Gate: a question asked twice on the website appears in To teach; teaching it from the phone makes the website answer it word for word.
+   - **Built** (plugin 0.2.0). The app's Support / Train / Manage screens are specified in APP-INTEGRATION.md.
+2. **Knowledge and Gemini answers** — own index (sync products, pages, posts, manuals), Flash-Lite with structured output (close saved answers as top source), source gate, quota guard and degraded mode.
    - Gate: 30 product questions answered with sources in both languages; off-topic questions refused; quota guard survives a forced 429.
 3. **Case Library** — staff upload, analyse, discuss, finalise; embeddings; customer photo matching; consent and retention.
    - Gate: 10 test photos of known faults matched to the right case; 5 unknown faults handed off.

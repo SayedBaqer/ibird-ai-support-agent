@@ -67,6 +67,27 @@ class AIA_Activator {
 			KEY idx_created (created_at)
 		) $charset;" );
 
+		dbDelta( "CREATE TABLE {$p}aiagent_answers (
+			id                     BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			status                 VARCHAR(10)     NOT NULL DEFAULT 'live',
+			question_en            TEXT,
+			question_ar            TEXT,
+			answer_en              TEXT,
+			answer_ar              TEXT,
+			link_url               VARCHAR(255)    NOT NULL DEFAULT '',
+			photo_id               BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			product_id             BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			uses                   INT UNSIGNED    NOT NULL DEFAULT 0,
+			last_used              DATETIME        DEFAULT NULL,
+			source_conversation_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			created_by             BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			updated_by             BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			created_at             DATETIME        NOT NULL,
+			updated_at             DATETIME        NOT NULL,
+			PRIMARY KEY  (id),
+			KEY idx_status (status, updated_at)
+		) $charset;" );
+
 		if ( get_option( AIA_Settings::OPTION ) === false ) {
 			add_option( AIA_Settings::OPTION, AIA_Settings::defaults(), '', 'no' );
 		}
