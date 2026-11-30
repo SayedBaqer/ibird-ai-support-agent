@@ -67,6 +67,10 @@ class AIA_Rest_Train {
 			[ 'methods' => 'GET',  'callback' => [ __CLASS__, 'update_status' ], 'permission_callback' => $staff ],
 			[ 'methods' => 'POST', 'callback' => [ __CLASS__, 'update_now' ],    'permission_callback' => $admin ],
 		] );
+		// {on: true|false}: install new releases automatically (same switch as wp-admin → Updates).
+		register_rest_route( AIA_NS, '/app/update/auto', [
+			'methods' => 'POST', 'callback' => [ __CLASS__, 'update_auto' ], 'permission_callback' => $admin,
+		] );
 	}
 
 	// ── Knowledge notes + index ─────────────────────────────────────────────
@@ -128,6 +132,11 @@ class AIA_Rest_Train {
 		$s = AIA_Updater::status( (bool) $req->get_param( 'fresh' ) );
 		$s['can_update'] = AIA_Updater::can_update();
 		return new WP_REST_Response( $s, 200 );
+	}
+
+	public static function update_auto( WP_REST_Request $req ): WP_REST_Response {
+		AIA_Settings::update( [ 'auto_update' => filter_var( $req->get_param( 'on' ), FILTER_VALIDATE_BOOLEAN ) ? 1 : 0 ] );
+		return self::update_status( $req );
 	}
 
 	public static function update_now( WP_REST_Request $req ): WP_REST_Response {

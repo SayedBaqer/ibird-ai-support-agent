@@ -3,7 +3,7 @@
  * Plugin Name:  AI Support Agent
  * Plugin URI:   https://github.com/SayedBaqer/ibird-ai-support-agent
  * Description:  iBird website support chat (v2): saved answers taught from the iBird app, Gemini answers from your own data (free tier), photo troubleshooting from solved cases, product search, warranty and order checks from iStock Suite / WooCommerce, and live hand-off to the iBird app with working hours, snooze and a WhatsApp fallback.
- * Version:      2.0.2
+ * Version:      2.0.3
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author:       iBird
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'AIA_VERSION', '2.0.2' );
+define( 'AIA_VERSION', '2.0.3' );
 define( 'AIA_FILE', __FILE__ );
 define( 'AIA_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AIA_URL', plugin_dir_url( __FILE__ ) );

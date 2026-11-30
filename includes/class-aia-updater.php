@@ -198,6 +198,7 @@ class AIA_Updater {
 			'released_at'  => $rel['published_at'] ?? null,
 			'notes'        => $rel ? AIA_Util::cut( (string) ( $rel['body'] ?? '' ), 600 ) : '',
 			'checked'      => $rel !== null,
+			'auto_update'  => (bool) AIA_Settings::get( 'auto_update' ),
 		];
 	}
 
