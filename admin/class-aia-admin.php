@@ -391,7 +391,7 @@ class AIA_Admin {
 
 			<h2>Status</h2>
 			<table class="widefat striped" style="max-width:720px">
-				<tr><td>Warranty check (iStock Suite sales lookup)</td><td><?php echo AIA_Warranty::available() ? '✅ Available' : '⚠️ Needs iStock Suite with <code>find_sale_by_serial()</code>'; ?></td></tr>
+				<tr><td>Warranty check (iStock Suite sales lookup)</td><td><?php echo AIA_Warranty::available() ? '✅ Available' . ( AIA_Sales::bridge() ? '' : ' (reads iStock invoices directly)' ) : '⚠️ Needs iStock Suite installed'; ?></td></tr>
 				<tr><td>Hand-off alerts to the iBird app (iStock Suite push)</td><td><?php echo AIA_Availability::push_ready() ? '✅ Ready' : '⚠️ Not set up (iStock Suite 3.6.136+ with an APNs key). The wp-admin Inbox still works.'; ?></td></tr>
 				<tr><td>WooCommerce</td><td><?php echo class_exists( 'WooCommerce' ) ? '✅ Active' : '⚠️ Not active (product search and order status need it)'; ?></td></tr>
 				<tr><td>Chat right now</td><td><?php $st = AIA_Availability::state(); echo esc_html( $st['state'] ); ?></td></tr>

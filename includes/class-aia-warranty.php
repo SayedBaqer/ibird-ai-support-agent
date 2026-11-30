@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
 class AIA_Warranty {
 
 	public static function available(): bool {
-		return function_exists( 'isb_bridge' ) && method_exists( isb_bridge(), 'find_sale_by_serial' ) && method_exists( isb_bridge(), 'find_sale_by_number' );
+		return AIA_Sales::available();
 	}
 
 	/**
@@ -23,11 +23,11 @@ class AIA_Warranty {
 		if ( $input === '' || AIA_Util::digits( $mobile ) === '' ) return [ 'ok' => false, 'reason' => 'nomatch' ];
 
 		$lines = [];
-		$sale  = $istock ? isb_bridge()->find_sale_by_serial( $input ) : null;
+		$sale  = $istock ? AIA_Sales::by_serial( $input ) : null;
 		if ( $sale ) {
 			$lines = [ $sale['item'] ];
 		} elseif ( $istock ) {
-			$sale = isb_bridge()->find_sale_by_number( $input );
+			$sale = AIA_Sales::by_number( $input );
 			if ( $sale ) {
 				foreach ( (array) $sale['items'] as $it ) {
 					if ( trim( (string) $it['warranty'] ) !== '' || ! empty( $it['serials'] ) ) $lines[] = $it;
