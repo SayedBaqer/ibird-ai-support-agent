@@ -19,8 +19,8 @@ class AIA_Widget {
 
 	public static function enqueue(): void {
 		if ( ! self::should_show() ) return;
-		wp_enqueue_script( 'aiagent-loader', AIA_URL . 'assets/loader.js', [], AIA_VERSION, true );
-		wp_add_inline_script( 'aiagent-loader', 'window.AIA_CFG = ' . wp_json_encode( self::config() ) . ';', 'before' );
+		wp_enqueue_script( 'aia-loader', AIA_URL . 'assets/loader.js', [], AIA_VERSION, true );
+		wp_add_inline_script( 'aia-loader', 'window.AIA_CFG = ' . wp_json_encode( self::config() ) . ';', 'before' );
 	}
 
 	public static function config(): array {

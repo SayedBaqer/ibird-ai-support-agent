@@ -9,23 +9,23 @@ class AIA_Admin {
 
 	public static function init(): void {
 		add_action( 'admin_menu', [ __CLASS__, 'menu' ] );
-		add_action( 'admin_post_aiagent_save_settings', [ __CLASS__, 'save_settings' ] );
-		add_action( 'admin_post_aiagent_save_answer', [ __CLASS__, 'save_answer' ] );
-		add_action( 'admin_post_aiagent_updates', [ __CLASS__, 'updates_action' ] );
-		add_action( 'admin_post_aiagent_ai', [ __CLASS__, 'ai_action' ] );
-		add_action( 'admin_post_aiagent_save_note', [ __CLASS__, 'save_note' ] );
-		add_action( 'admin_post_aiagent_case', [ __CLASS__, 'case_action' ] );
-		add_action( 'admin_post_aiagent_delete_answer', [ __CLASS__, 'delete_answer' ] );
+		add_action( 'admin_post_aia_save_settings', [ __CLASS__, 'save_settings' ] );
+		add_action( 'admin_post_aia_save_answer', [ __CLASS__, 'save_answer' ] );
+		add_action( 'admin_post_aia_updates', [ __CLASS__, 'updates_action' ] );
+		add_action( 'admin_post_aia_ai', [ __CLASS__, 'ai_action' ] );
+		add_action( 'admin_post_aia_save_note', [ __CLASS__, 'save_note' ] );
+		add_action( 'admin_post_aia_case', [ __CLASS__, 'case_action' ] );
+		add_action( 'admin_post_aia_delete_answer', [ __CLASS__, 'delete_answer' ] );
 		add_action( 'admin_enqueue_scripts', [ __CLASS__, 'assets' ] );
 	}
 
 	public static function menu(): void {
-		add_menu_page( 'AI Support', 'AI Support', 'manage_woocommerce', 'aiagent-inbox', [ __CLASS__, 'page_inbox' ], 'dashicons-format-chat', 57 );
-		add_submenu_page( 'aiagent-inbox', 'Inbox', 'Inbox', 'manage_woocommerce', 'aiagent-inbox', [ __CLASS__, 'page_inbox' ] );
-		add_submenu_page( 'aiagent-inbox', 'Saved answers', 'Answers', 'manage_woocommerce', 'aiagent-answers', [ __CLASS__, 'page_answers' ] );
-		add_submenu_page( 'aiagent-inbox', 'Photo cases', 'Cases', 'manage_woocommerce', 'aiagent-cases', [ __CLASS__, 'page_cases' ] );
-		add_submenu_page( 'aiagent-inbox', 'Knowledge notes', 'Knowledge', 'manage_woocommerce', 'aiagent-knowledge', [ __CLASS__, 'page_knowledge' ] );
-		add_submenu_page( 'aiagent-inbox', 'AI Support settings', 'Settings', 'manage_options', 'aiagent-settings', [ __CLASS__, 'page_settings' ] );
+		add_menu_page( 'AI Support', 'AI Support', 'manage_woocommerce', 'aia-inbox', [ __CLASS__, 'page_inbox' ], 'dashicons-format-chat', 57 );
+		add_submenu_page( 'aia-inbox', 'Inbox', 'Inbox', 'manage_woocommerce', 'aia-inbox', [ __CLASS__, 'page_inbox' ] );
+		add_submenu_page( 'aia-inbox', 'Saved answers', 'Answers', 'manage_woocommerce', 'aia-answers', [ __CLASS__, 'page_answers' ] );
+		add_submenu_page( 'aia-inbox', 'Photo cases', 'Cases', 'manage_woocommerce', 'aia-cases', [ __CLASS__, 'page_cases' ] );
+		add_submenu_page( 'aia-inbox', 'Knowledge notes', 'Knowledge', 'manage_woocommerce', 'aia-knowledge', [ __CLASS__, 'page_knowledge' ] );
+		add_submenu_page( 'aia-inbox', 'AI Support settings', 'Settings', 'manage_options', 'aia-settings', [ __CLASS__, 'page_settings' ] );
 	}
 
 	// ── Photo cases ─────────────────────────────────────────────────────────
@@ -38,8 +38,8 @@ class AIA_Admin {
 		// phpcs:enable
 		$form = function ( string $do, string $label, string $class = 'button', array $extra = [] ) use ( $id ) {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin:0 6px 6px 0">';
-			echo '<input type="hidden" name="action" value="aiagent_case"><input type="hidden" name="case" value="' . (int) $id . '"><input type="hidden" name="do" value="' . esc_attr( $do ) . '">';
-			wp_nonce_field( 'aiagent_case' );
+			echo '<input type="hidden" name="action" value="aia_case"><input type="hidden" name="case" value="' . (int) $id . '"><input type="hidden" name="do" value="' . esc_attr( $do ) . '">';
+			wp_nonce_field( 'aia_case' );
 			echo '<button class="' . esc_attr( $class ) . '"' . ( ! empty( $extra['confirm'] ) ? ' onclick="return confirm(\'' . esc_js( $extra['confirm'] ) . '\')"' : '' ) . '>' . esc_html( $label ) . '</button></form>';
 		};
 		echo '<div class="wrap"><h1 class="wp-heading-inline">AI Support · Photo cases</h1> ';
@@ -55,7 +55,7 @@ class AIA_Admin {
 			foreach ( $rows as $c ) {
 				$r = AIA_Cases::row( $c );
 				echo '<tr><td style="width:56px">' . ( $r['thumb'] ? '<img src="' . esc_url( $r['thumb'] ) . '" style="width:48px;height:48px;object-fit:cover;border-radius:4px" alt="">' : '' ) . '</td>';
-				echo '<td><a href="' . esc_url( admin_url( 'admin.php?page=aiagent-cases&case=' . $r['id'] ) ) . '"><strong>' . esc_html( ( $r['title_en'] ?: $r['title_ar'] ) ?: 'Case #' . $r['id'] ) . '</strong></a></td>';
+				echo '<td><a href="' . esc_url( admin_url( 'admin.php?page=aia-cases&case=' . $r['id'] ) ) . '"><strong>' . esc_html( ( $r['title_en'] ?: $r['title_ar'] ) ?: 'Case #' . $r['id'] ) . '</strong></a></td>';
 				echo '<td>' . esc_html( $r['models'] ) . '</td><td>' . esc_html( $r['status'] ) . '</td><td>' . (int) $r['photos'] . '</td><td>' . (int) $r['uses'] . '</td><td>' . (int) $r['solved_count'] . ' / ' . (int) $r['unsolved_count'] . '</td></tr>';
 			}
 			echo '</tbody></table></div>';
@@ -65,13 +65,13 @@ class AIA_Admin {
 		$c = AIA_Cases::get( $id );
 		if ( ! $c ) { echo '<p>Case not found.</p></div>'; return; }
 		$r = AIA_Cases::row( $c, true );
-		echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=aiagent-cases' ) ) . '">← All cases</a> · Case #' . (int) $id . ' · <strong>' . esc_html( $r['status'] ) . '</strong>' . ( $r['status'] === 'live' && ! $r['matchable'] ? ' · <span style="color:#b32d2e">not matchable yet (photos not embedded: check the Gemini key / quota, then save again)</span>' : '' ) . '</p>';
+		echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=aia-cases' ) ) . '">← All cases</a> · Case #' . (int) $id . ' · <strong>' . esc_html( $r['status'] ) . '</strong>' . ( $r['status'] === 'live' && ! $r['matchable'] ? ' · <span style="color:#b32d2e">not matchable yet (photos not embedded: check the Gemini key / quota, then save again)</span>' : '' ) . '</p>';
 
 		echo '<h2>Photos</h2><div style="display:flex;gap:10px;flex-wrap:wrap">';
 		foreach ( $r['media'] as $m ) echo '<a href="' . esc_url( $m['url'] ) . '" target="_blank"><img src="' . esc_url( $m['thumb'] ) . '" style="width:120px;height:120px;object-fit:cover;border-radius:6px" alt=""></a>';
 		echo '</div><form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin:8px 0">';
-		echo '<input type="hidden" name="action" value="aiagent_case"><input type="hidden" name="case" value="' . (int) $id . '"><input type="hidden" name="do" value="photo">';
-		wp_nonce_field( 'aiagent_case' );
+		echo '<input type="hidden" name="action" value="aia_case"><input type="hidden" name="case" value="' . (int) $id . '"><input type="hidden" name="do" value="photo">';
+		wp_nonce_field( 'aia_case' );
 		echo '<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required> <select name="role"><option value="symptom">Problem</option><option value="fix">Fix</option><option value="reference">Reference</option></select> <button class="button">Add photo</button></form>';
 
 		echo '<h2>Discussion with the AI</h2>';
@@ -81,14 +81,14 @@ class AIA_Admin {
 		foreach ( $r['notes'] as $n ) {
 			echo '<div style="margin:6px 0;padding:8px 10px;border-radius:8px;background:' . ( $n['from'] === 'ai' ? '#f6f7f7' : '#e7f1fb' ) . '"><strong>' . esc_html( $n['name'] ) . '</strong> <span class="description">' . esc_html( (string) $n['at'] ) . '</span><div style="white-space:pre-wrap">' . esc_html( $n['text'] ) . '</div></div>';
 		}
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="aiagent_case"><input type="hidden" name="case" value="' . (int) $id . '"><input type="hidden" name="do" value="discuss">';
-		wp_nonce_field( 'aiagent_case' );
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="aia_case"><input type="hidden" name="case" value="' . (int) $id . '"><input type="hidden" name="do" value="discuss">';
+		wp_nonce_field( 'aia_case' );
 		echo '<textarea name="text" rows="3" class="large-text" placeholder="What you found, what fixed it, questions for the AI…" required></textarea><p><button class="button button-primary">Send</button></p></form></div>';
 		$form( 'finalize', 'Finalise: draft the case card' );
 
 		echo '<h2>Case card</h2><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-		echo '<input type="hidden" name="action" value="aiagent_case"><input type="hidden" name="case" value="' . (int) $id . '"><input type="hidden" name="do" value="save">';
-		wp_nonce_field( 'aiagent_case' );
+		echo '<input type="hidden" name="action" value="aia_case"><input type="hidden" name="case" value="' . (int) $id . '"><input type="hidden" name="do" value="save">';
+		wp_nonce_field( 'aia_case' );
 		echo '<table class="form-table">';
 		$fields = [ 'title' => 'Title', 'symptom' => 'What the customer sees', 'cause' => 'Cause', 'fix_steps' => 'Fix steps (one per line)' ];
 		foreach ( $fields as $k => $label ) {
@@ -111,7 +111,7 @@ class AIA_Admin {
 
 	public static function case_action(): void {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) wp_die( 'Access denied.' );
-		check_admin_referer( 'aiagent_case' );
+		check_admin_referer( 'aia_case' );
 		$p   = wp_unslash( $_POST );
 		$id  = absint( $p['case'] ?? 0 );
 		$do  = sanitize_key( $p['do'] ?? '' );
@@ -149,7 +149,7 @@ class AIA_Admin {
 				$id = 0; $msg = 'Case deleted.';
 				break;
 		}
-		$url = admin_url( 'admin.php?page=aiagent-cases' . ( $id ? '&case=' . $id : '' ) );
+		$url = admin_url( 'admin.php?page=aia-cases' . ( $id ? '&case=' . $id : '' ) );
 		wp_safe_redirect( $msg !== '' ? add_query_arg( 'aia_msg', rawurlencode( $msg ), $url ) : $url );
 		exit;
 	}
@@ -162,7 +162,7 @@ class AIA_Admin {
 		$edit = isset( $_GET['edit'] ) ? sanitize_key( wp_unslash( $_GET['edit'] ) ) : '';
 		$msg  = isset( $_GET['aia_msg'] ) ? sanitize_text_field( wp_unslash( $_GET['aia_msg'] ) ) : '';
 		// phpcs:enable
-		echo '<div class="wrap"><h1 class="wp-heading-inline">AI Support · Knowledge notes</h1> <a class="page-title-action" href="' . esc_url( admin_url( 'admin.php?page=aiagent-knowledge&edit=new' ) ) . '">Add note</a><hr class="wp-header-end">';
+		echo '<div class="wrap"><h1 class="wp-heading-inline">AI Support · Knowledge notes</h1> <a class="page-title-action" href="' . esc_url( admin_url( 'admin.php?page=aia-knowledge&edit=new' ) ) . '">Add note</a><hr class="wp-header-end">';
 		echo '<p class="description">Longer reference text Gemini may answer from: policies (returns, delivery, warranty terms), care guides, manual pages. Products, pages and posts are read automatically. For a fixed reply to a common question, use Answers instead.</p>';
 		if ( $msg !== '' ) echo '<div class="notice notice-' . ( $msg === 'saved' || $msg === 'deleted' ? 'success' : 'error' ) . '"><p>' . esc_html( $msg === 'saved' ? 'Saved.' : ( $msg === 'deleted' ? 'Deleted.' : $msg ) ) . '</p></div>';
 
@@ -171,8 +171,8 @@ class AIA_Admin {
 			$r = $n ? AIA_Knowledge::note_row( $n ) : [ 'id' => 0, 'title' => '', 'body_en' => '', 'body_ar' => '', 'link_url' => '', 'product_id' => 0, 'status' => 'live' ];
 			?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="aiagent_save_note"><input type="hidden" name="id" value="<?php echo (int) $r['id']; ?>">
-				<?php wp_nonce_field( 'aiagent_save_note' ); ?>
+				<input type="hidden" name="action" value="aia_save_note"><input type="hidden" name="id" value="<?php echo (int) $r['id']; ?>">
+				<?php wp_nonce_field( 'aia_save_note' ); ?>
 				<table class="form-table">
 					<tr><th>Title</th><td><input type="text" name="title" value="<?php echo esc_attr( $r['title'] ); ?>" class="regular-text" placeholder="Returns policy"></td></tr>
 					<tr><th>Text (English)</th><td><textarea name="body_en" rows="8" class="large-text"><?php echo esc_textarea( $r['body_en'] ); ?></textarea></td></tr>
@@ -192,17 +192,17 @@ class AIA_Admin {
 		if ( ! $rows ) echo '<tr><td colspan="5">No notes yet.</td></tr>';
 		foreach ( $rows as $r ) {
 			echo '<tr><td><strong>' . esc_html( $r['title'] ) . '</strong></td><td>' . esc_html( AIA_Util::cut( $r['body_en'] ?: $r['body_ar'], 140 ) ) . '</td><td>' . esc_html( $r['status'] ) . '</td><td>' . esc_html( (string) $r['updated_at'] ) . '</td>';
-			echo '<td><a href="' . esc_url( admin_url( 'admin.php?page=aiagent-knowledge&edit=' . $r['id'] ) ) . '">Edit</a></td></tr>';
+			echo '<td><a href="' . esc_url( admin_url( 'admin.php?page=aia-knowledge&edit=' . $r['id'] ) ) . '">Edit</a></td></tr>';
 		}
 		echo '</tbody></table></div>';
 	}
 
 	public static function save_note(): void {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) wp_die( 'Access denied.' );
-		check_admin_referer( 'aiagent_save_note' );
+		check_admin_referer( 'aia_save_note' );
 		$p    = wp_unslash( $_POST );
 		$id   = absint( $p['id'] ?? 0 );
-		$back = admin_url( 'admin.php?page=aiagent-knowledge' );
+		$back = admin_url( 'admin.php?page=aia-knowledge' );
 		if ( isset( $p['delete'] ) && $id ) {
 			AIA_Knowledge::delete_note( $id );
 			wp_safe_redirect( add_query_arg( 'aia_msg', 'deleted', $back ) ); exit;
@@ -220,7 +220,7 @@ class AIA_Admin {
 		$edit = isset( $_GET['edit'] ) ? sanitize_key( wp_unslash( $_GET['edit'] ) ) : '';
 		$msg  = isset( $_GET['aia_msg'] ) ? sanitize_text_field( wp_unslash( $_GET['aia_msg'] ) ) : '';
 		echo '<div class="wrap"><h1 class="wp-heading-inline">AI Support · Saved answers</h1> ';
-		echo '<a class="page-title-action" href="' . esc_url( admin_url( 'admin.php?page=aiagent-answers&edit=new' ) ) . '">Add answer</a><hr class="wp-header-end">';
+		echo '<a class="page-title-action" href="' . esc_url( admin_url( 'admin.php?page=aia-answers&edit=new' ) ) . '">Add answer</a><hr class="wp-header-end">';
 		if ( $msg === 'saved' ) echo '<div class="notice notice-success"><p>Saved.</p></div>';
 		elseif ( $msg === 'deleted' ) echo '<div class="notice notice-success"><p>Deleted.</p></div>';
 		elseif ( $msg !== '' ) echo '<div class="notice notice-error"><p>' . esc_html( $msg ) . '</p></div>';
@@ -233,7 +233,7 @@ class AIA_Admin {
 
 		// Try a question.
 		$try = isset( $_GET['try'] ) ? sanitize_text_field( wp_unslash( $_GET['try'] ) ) : '';
-		echo '<form method="get" style="margin:12px 0"><input type="hidden" name="page" value="aiagent-answers">';
+		echo '<form method="get" style="margin:12px 0"><input type="hidden" name="page" value="aia-answers">';
 		echo '<input type="search" name="try" class="regular-text" placeholder="Try a customer question…" value="' . esc_attr( $try ) . '"> ';
 		submit_button( 'Test', 'secondary', '', false );
 		echo '</form>';
@@ -251,7 +251,7 @@ class AIA_Admin {
 		if ( $todo ) {
 			echo '<h2>To teach <span class="count">(' . count( $todo ) . ')</span></h2><table class="widefat striped" style="max-width:900px"><tbody>';
 			foreach ( array_slice( $todo, 0, 10 ) as $g ) {
-				$teach = admin_url( 'admin.php?page=aiagent-answers&edit=new&lang=' . $g['lang'] . '&q=' . rawurlencode( $g['text'] ) );
+				$teach = admin_url( 'admin.php?page=aia-answers&edit=new&lang=' . $g['lang'] . '&q=' . rawurlencode( $g['text'] ) );
 				echo '<tr><td>' . esc_html( $g['text'] ) . '</td><td style="width:70px">×' . (int) $g['count'] . '</td><td style="width:90px"><a class="button button-small" href="' . esc_url( $teach ) . '">Teach</a></td></tr>';
 			}
 			echo '</tbody></table>';
@@ -261,7 +261,7 @@ class AIA_Admin {
 		$q = isset( $_GET['s'] ) ? sanitize_text_field( wp_unslash( $_GET['s'] ) ) : '';
 		$r = AIA_Answers::search( $q, '', 1, 200 );
 		echo '<h2>Answers <span class="count">(' . (int) $r['total'] . ')</span></h2>';
-		echo '<form method="get"><input type="hidden" name="page" value="aiagent-answers"><input type="search" name="s" value="' . esc_attr( $q ) . '" placeholder="Search answers"> ';
+		echo '<form method="get"><input type="hidden" name="page" value="aia-answers"><input type="search" name="s" value="' . esc_attr( $q ) . '" placeholder="Search answers"> ';
 		submit_button( 'Search', 'secondary', '', false );
 		echo '</form><table class="widefat striped" style="margin-top:8px"><thead><tr><th>Question</th><th>Answer</th><th>Photo</th><th>Status</th><th>Used</th><th></th></tr></thead><tbody>';
 		if ( ! $r['rows'] ) echo '<tr><td colspan="6">No saved answers yet. Add one, or use “Save as answer” on a team reply in the iBird app.</td></tr>';
@@ -272,7 +272,7 @@ class AIA_Admin {
 			echo '<td>' . esc_html( AIA_Util::cut( $row['answer_en'] ?: $row['answer_ar'], 120 ) ) . '</td>';
 			echo '<td>' . ( $row['photo'] ? '<img src="' . esc_url( $row['photo']['thumb'] ) . '" style="width:44px;height:44px;object-fit:cover;border-radius:4px" alt="">' : '' ) . '</td>';
 			echo '<td>' . esc_html( $row['status'] ) . '</td><td>' . (int) $row['uses'] . '</td>';
-			echo '<td><a href="' . esc_url( admin_url( 'admin.php?page=aiagent-answers&edit=' . $row['id'] ) ) . '">Edit</a></td></tr>';
+			echo '<td><a href="' . esc_url( admin_url( 'admin.php?page=aia-answers&edit=' . $row['id'] ) ) . '">Edit</a></td></tr>';
 		}
 		echo '</tbody></table></div>';
 		// phpcs:enable
@@ -283,9 +283,9 @@ class AIA_Admin {
 		if ( ! $a && $prefill_q !== '' ) $row[ 'question_' . $prefill_lang ] = [ $prefill_q ];
 		?>
 		<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-			<input type="hidden" name="action" value="aiagent_save_answer">
+			<input type="hidden" name="action" value="aia_save_answer">
 			<input type="hidden" name="id" value="<?php echo (int) $row['id']; ?>">
-			<?php wp_nonce_field( 'aiagent_save_answer' ); ?>
+			<?php wp_nonce_field( 'aia_save_answer' ); ?>
 			<table class="form-table">
 				<tr><th>Customer asks (English)</th><td><textarea name="question_en" rows="3" class="large-text" placeholder="How long is the warranty?&#10;Warranty period"><?php echo esc_textarea( implode( "\n", $row['question_en'] ) ); ?></textarea><p class="description">One wording per line. More wordings = better matching.</p></td></tr>
 				<tr><th>Customer asks (Arabic)</th><td><textarea name="question_ar" rows="3" class="large-text" dir="rtl" placeholder="كم مدة الضمان؟"><?php echo esc_textarea( implode( "\n", $row['question_ar'] ) ); ?></textarea></td></tr>
@@ -302,15 +302,15 @@ class AIA_Admin {
 		</form>
 		<?php if ( $row['id'] ) : ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" onsubmit="return confirm('Delete this answer?')">
-				<input type="hidden" name="action" value="aiagent_delete_answer"><input type="hidden" name="id" value="<?php echo (int) $row['id']; ?>">
-				<?php wp_nonce_field( 'aiagent_delete_answer' ); submit_button( 'Delete answer', 'delete', '', false ); ?>
+				<input type="hidden" name="action" value="aia_delete_answer"><input type="hidden" name="id" value="<?php echo (int) $row['id']; ?>">
+				<?php wp_nonce_field( 'aia_delete_answer' ); submit_button( 'Delete answer', 'delete', '', false ); ?>
 			</form>
 		<?php endif;
 	}
 
 	public static function save_answer(): void {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) wp_die( 'Access denied.' );
-		check_admin_referer( 'aiagent_save_answer' );
+		check_admin_referer( 'aia_save_answer' );
 		$p  = wp_unslash( $_POST );
 		$id = absint( $p['id'] ?? 0 );
 		$r  = AIA_Answers::save( $id, [
@@ -319,7 +319,7 @@ class AIA_Admin {
 			'link_url'    => (string) ( $p['link_url'] ?? '' ),    'product_id'  => absint( $p['product_id'] ?? 0 ),
 			'status'      => (string) ( $p['status'] ?? 'live' ),
 		], get_current_user_id() );
-		$back = admin_url( 'admin.php?page=aiagent-answers' );
+		$back = admin_url( 'admin.php?page=aia-answers' );
 		if ( is_wp_error( $r ) ) { wp_safe_redirect( add_query_arg( [ 'edit' => $id ?: 'new', 'aia_msg' => rawurlencode( $r->get_error_message() ) ], $back ) ); exit; }
 		if ( ! empty( $p['remove_photo'] ) ) AIA_Answers::remove_photo( (int) $r['id'], get_current_user_id() );
 		if ( ! empty( $_FILES['photo']['name'] ) ) {
@@ -332,17 +332,17 @@ class AIA_Admin {
 
 	public static function delete_answer(): void {
 		if ( ! current_user_can( 'manage_woocommerce' ) ) wp_die( 'Access denied.' );
-		check_admin_referer( 'aiagent_delete_answer' );
+		check_admin_referer( 'aia_delete_answer' );
 		AIA_Answers::delete( absint( $_POST['id'] ?? 0 ) );
-		wp_safe_redirect( admin_url( 'admin.php?page=aiagent-answers&aia_msg=deleted' ) );
+		wp_safe_redirect( admin_url( 'admin.php?page=aia-answers&aia_msg=deleted' ) );
 		exit;
 	}
 
 	public static function assets( string $hook ): void {
-		if ( strpos( $hook, 'aiagent-inbox' ) === false ) return;
-		wp_enqueue_style( 'aiagent-admin', AIA_URL . 'assets/admin.css', [], AIA_VERSION );
-		wp_enqueue_script( 'aiagent-admin', AIA_URL . 'assets/admin.js', [], AIA_VERSION, true );
-		wp_add_inline_script( 'aiagent-admin', 'window.AIA_ADMIN = ' . wp_json_encode( [
+		if ( strpos( $hook, 'aia-inbox' ) === false ) return;
+		wp_enqueue_style( 'aia-admin', AIA_URL . 'assets/admin.css', [], AIA_VERSION );
+		wp_enqueue_script( 'aia-admin', AIA_URL . 'assets/admin.js', [], AIA_VERSION, true );
+		wp_add_inline_script( 'aia-admin', 'window.AIA_ADMIN = ' . wp_json_encode( [
 			'rest'    => esc_url_raw( rest_url( AIA_NS . '/' ) ),
 			'nonce'   => wp_create_nonce( 'wp_rest' ),
 			'me'      => get_current_user_id(),
@@ -395,11 +395,14 @@ class AIA_Admin {
 				<tr><td>Hand-off alerts to the iBird app (iStock Suite push)</td><td><?php echo AIA_Availability::push_ready() ? '✅ Ready' : '⚠️ Not set up (iStock Suite 3.6.136+ with an APNs key). The wp-admin Inbox still works.'; ?></td></tr>
 				<tr><td>WooCommerce</td><td><?php echo class_exists( 'WooCommerce' ) ? '✅ Active' : '⚠️ Not active (product search and order status need it)'; ?></td></tr>
 				<tr><td>Chat right now</td><td><?php $st = AIA_Availability::state(); echo esc_html( $st['state'] ); ?></td></tr>
+				<?php $lg = AIA_Legacy::report(); if ( ! empty( $lg['found'] ) ) : ?>
+					<tr><td>Carried over from version 1.x</td><td><?php echo esc_html( isset( $lg['error'] ) ? 'Failed: ' . $lg['error'] : sprintf( '%d saved answers, %d knowledge notes, %d rules%s', $lg['answers'] ?? 0, $lg['notes'] ?? 0, $lg['rules'] ?? 0, ! empty( $lg['key'] ) ? ', Gemini key' : '' ) ); ?></td></tr>
+				<?php endif; ?>
 			</table>
 
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="aiagent_save_settings">
-				<?php wp_nonce_field( 'aiagent_save_settings' ); ?>
+				<input type="hidden" name="action" value="aia_save_settings">
+				<?php wp_nonce_field( 'aia_save_settings' ); ?>
 
 				<h2>Website widget</h2>
 				<table class="form-table">
@@ -454,8 +457,8 @@ class AIA_Admin {
 			<h2 id="ai">Gemini answers (free tier)</h2>
 			<p class="description">For questions no saved answer covers, the assistant reads your products, pages, posts and knowledge notes and answers with Gemini, only from those sources. Without a key, or when today's allowance is used, the chat keeps working without AI. Get a free key at Google AI Studio (aistudio.google.com → Get API key). On the free tier Google may use what is sent to improve its products; phone numbers, e-mails, serials and invoice numbers are masked first.</p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="aiagent_ai">
-				<?php wp_nonce_field( 'aiagent_ai' ); ?>
+				<input type="hidden" name="action" value="aia_ai">
+				<?php wp_nonce_field( 'aia_ai' ); ?>
 				<table class="form-table">
 					<tr><th>Gemini API key</th><td>
 						<?php if ( $ai['key_in_config'] ) : ?><code>AIAGENT_GEMINI_KEY</code> is set in wp-config.php.
@@ -491,7 +494,7 @@ class AIA_Admin {
 				<tr><td>Knowledge index</td><td>
 					<?php foreach ( $kn['counts'] as $type => $c ) echo esc_html( $type . ': ' . $c['items'] . ' (' . $c['chunks'] . ' parts)' ) . '<br>'; ?>
 					<?php echo $kn['rebuilding'] ? 'Rebuilding… (' . (int) $kn['indexed'] . ' done)' : ( $kn['last_build'] ? 'Last full build ' . esc_html( $kn['last_build'] ) : 'Not built yet' ); ?>
-					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:6px"><input type="hidden" name="action" value="aiagent_ai"><?php wp_nonce_field( 'aiagent_ai' ); ?><button class="button" name="do" value="rebuild">Rebuild index</button></form>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:6px"><input type="hidden" name="action" value="aia_ai"><?php wp_nonce_field( 'aia_ai' ); ?><button class="button" name="do" value="rebuild">Rebuild index</button></form>
 					<span class="description">Products, pages and posts update by themselves when saved. Knowledge notes: AI Support → Knowledge.</span></td></tr>
 			</table>
 
@@ -503,8 +506,8 @@ class AIA_Admin {
 				<tr><td>Latest release</td><td><?php echo $u['latest'] !== '' ? 'v' . esc_html( $u['latest'] ) . ( $u['update_ready'] ? ' <strong>· update available</strong>' : ' · up to date' ) : 'none found (no release yet, or GitHub not reachable)'; ?></td></tr>
 			</table>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:10px">
-				<input type="hidden" name="action" value="aiagent_updates">
-				<?php wp_nonce_field( 'aiagent_updates' ); ?>
+				<input type="hidden" name="action" value="aia_updates">
+				<?php wp_nonce_field( 'aia_updates' ); ?>
 				<button class="button" name="do" value="check">Check now</button>
 				<?php if ( $u['update_ready'] ) : ?> <button class="button button-primary" name="do" value="update">Update to v<?php echo esc_html( $u['latest'] ); ?></button><?php endif; ?>
 				<details style="margin-top:10px"><summary>GitHub repository and token</summary>
@@ -513,6 +516,7 @@ class AIA_Admin {
 						<label><input type="checkbox" name="clear_token" value="1"> Remove saved token</label></p>
 					<button class="button" name="do" value="save">Save</button>
 				</details>
+				<p><label><input type="checkbox" name="auto_update" value="1" <?php checked( AIA_Settings::get( 'auto_update' ) ); ?> onchange="this.form.querySelector('[name=do][value=save]').click()"> Install new versions automatically</label></p>
 			</form>
 		</div>
 		<?php
@@ -520,14 +524,14 @@ class AIA_Admin {
 
 	public static function ai_action(): void {
 		if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Access denied.' );
-		check_admin_referer( 'aiagent_ai' );
+		check_admin_referer( 'aia_ai' );
 		$p    = wp_unslash( $_POST );
 		$do   = sanitize_key( $p['do'] ?? '' );
-		$back = admin_url( 'admin.php?page=aiagent-settings' );
+		$back = admin_url( 'admin.php?page=aia-settings' );
 		$msg  = 'saved';
 		if ( $do === 'save' || $do === 'test' ) {
-			if ( ! empty( $p['clear_key'] ) ) delete_option( 'aiagent_gemini_key' );
-			elseif ( trim( (string) ( $p['gemini_key'] ?? '' ) ) !== '' ) { update_option( 'aiagent_gemini_key', trim( sanitize_text_field( $p['gemini_key'] ) ), false ); delete_option( 'aiagent_no_thinking_cfg' ); }
+			if ( ! empty( $p['clear_key'] ) ) delete_option( 'aia_gemini_key' );
+			elseif ( trim( (string) ( $p['gemini_key'] ?? '' ) ) !== '' ) { update_option( 'aia_gemini_key', trim( sanitize_text_field( $p['gemini_key'] ) ), false ); delete_option( 'aia_no_thinking_cfg' ); }
 		}
 		if ( $do === 'save' ) {
 			$req = new WP_REST_Request( 'POST' );
@@ -549,17 +553,18 @@ class AIA_Admin {
 
 	public static function updates_action(): void {
 		if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Access denied.' );
-		check_admin_referer( 'aiagent_updates' );
+		check_admin_referer( 'aia_updates' );
 		$do   = sanitize_key( $_POST['do'] ?? '' );
-		$back = admin_url( 'admin.php?page=aiagent-settings' );
+		$back = admin_url( 'admin.php?page=aia-settings' );
 		$msg  = '';
 		if ( $do === 'save' ) {
+			AIA_Settings::update( [ 'auto_update' => empty( $_POST['auto_update'] ) ? 0 : 1 ] );
 			update_option( 'aiagent_github_repo', sanitize_text_field( wp_unslash( $_POST['github_repo'] ?? '' ) ), false );
 			$tok = trim( sanitize_text_field( wp_unslash( $_POST['github_token'] ?? '' ) ) );
 			if ( ! empty( $_POST['clear_token'] ) ) delete_option( 'aiagent_github_token' );
 			elseif ( $tok !== '' ) update_option( 'aiagent_github_token', $tok, false );
 			delete_transient( AIA_Updater::CACHE );
-			delete_transient( 'aiagent_github_private' );
+			delete_transient( 'aia_github_private' );
 			$msg = 'saved';
 		} elseif ( $do === 'check' ) {
 			$s   = AIA_Updater::status( true );
@@ -574,9 +579,9 @@ class AIA_Admin {
 
 	public static function save_settings(): void {
 		if ( ! current_user_can( 'manage_options' ) ) wp_die( 'Access denied.' );
-		check_admin_referer( 'aiagent_save_settings' );
+		check_admin_referer( 'aia_save_settings' );
 		$p    = wp_unslash( $_POST );
-		$back = admin_url( 'admin.php?page=aiagent-settings' );
+		$back = admin_url( 'admin.php?page=aia-settings' );
 
 		// Working hours: "09:00-13:00, 16:00-21:00" per day.
 		$raw = [];

@@ -15,9 +15,9 @@ defined( 'ABSPATH' ) || exit;
  */
 class AIA_Answers {
 
-	const CACHE = 'aiagent_answers_idx';
+	const CACHE = 'aia_answers_idx';
 
-	private static function t(): string { global $wpdb; return $wpdb->prefix . 'aiagent_answers'; }
+	private static function t(): string { global $wpdb; return $wpdb->prefix . 'aia_answers'; }
 
 	// ── CRUD ────────────────────────────────────────────────────────────────
 

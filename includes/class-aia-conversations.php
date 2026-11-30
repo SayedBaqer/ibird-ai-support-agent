@@ -13,12 +13,12 @@ class AIA_Conversations {
 	const LEFT_AFTER = 120; // seconds without a widget check-in = customer left
 
 	public static function init(): void {
-		add_action( 'aiagent_daily_cleanup', [ __CLASS__, 'cleanup' ] );
-		add_action( 'aiagent_daily_cleanup', [ 'AIA_Photos', 'cleanup' ], 20 );
+		add_action( 'aia_daily_cleanup', [ __CLASS__, 'cleanup' ] );
+		add_action( 'aia_daily_cleanup', [ 'AIA_Photos', 'cleanup' ], 20 );
 	}
 
-	private static function t(): string { global $wpdb; return $wpdb->prefix . 'aiagent_conversations'; }
-	private static function tm(): string { global $wpdb; return $wpdb->prefix . 'aiagent_messages'; }
+	private static function t(): string { global $wpdb; return $wpdb->prefix . 'aia_conversations'; }
+	private static function tm(): string { global $wpdb; return $wpdb->prefix . 'aia_messages'; }
 
 	// ── Read / write ────────────────────────────────────────────────────────
 
@@ -339,7 +339,7 @@ class AIA_Conversations {
 		$subject = sprintf( '[%s] %s needs help (%s)', AIA_Settings::get( 'brand_name' ), $c['customer_name'] ?: 'A customer', $c['ref'] );
 		$body    = "Ref: {$c['ref']}\nName: {$c['customer_name']}\nMobile: {$c['customer_mobile']}\n"
 			. ( $c['verified_model'] ? "Model: {$c['verified_model']}\n" : '' )
-			. "\nLast message:\n{$text}\n\nOpen the iBird app or " . admin_url( 'admin.php?page=aiagent-inbox&c=' . (int) $c['id'] );
+			. "\nLast message:\n{$text}\n\nOpen the iBird app or " . admin_url( 'admin.php?page=aia-inbox&c=' . (int) $c['id'] );
 		add_action( 'shutdown', function () use ( $to, $subject, $body ) {
 			if ( function_exists( 'fastcgi_finish_request' ) ) fastcgi_finish_request();
 			wp_mail( $to, $subject, $body );

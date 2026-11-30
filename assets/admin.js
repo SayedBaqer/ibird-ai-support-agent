@@ -147,7 +147,7 @@
 		if (c.assigned_user_id && (c.assigned_user_id === C.me || C.isAdmin)) acts.appendChild(h('button', { 'class': 'button', type: 'button', text: 'Release', on: { click: function () { act('release'); } } }));
 		if (c.status !== 'closed') acts.appendChild(h('button', { 'class': 'button', type: 'button', text: 'Close chat', on: { click: function () { if (confirm('Close this chat?')) act('close'); } } }));
 		acts.appendChild(h('button', { 'class': 'button', type: 'button', text: 'Save as case', on: { click: function () {
-			api('POST', 'app/conversations/' + c.id + '/save-case', {}).then(function (k) { location.href = 'admin.php?page=aiagent-cases&case=' + k.id; }).catch(function (e) { flash(e.message); });
+			api('POST', 'app/conversations/' + c.id + '/save-case', {}).then(function (k) { location.href = 'admin.php?page=aia-cases&case=' + k.id; }).catch(function (e) { flash(e.message); });
 		} } }));
 		head.appendChild(acts);
 	}

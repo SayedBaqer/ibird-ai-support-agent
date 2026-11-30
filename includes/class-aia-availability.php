@@ -12,8 +12,8 @@ defined( 'ABSPATH' ) || exit;
  */
 class AIA_Availability {
 
-	const OPTION   = 'aiagent_availability';
-	const DUTY_KEY = 'aiagent_on_duty';
+	const OPTION   = 'aia_availability';
+	const DUTY_KEY = 'aia_on_duty';
 	const DAYS     = [ 'sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat' ];
 
 	public static function defaults(): array {
@@ -273,7 +273,7 @@ class AIA_Availability {
 
 	public static function log( int $user_id, string $action, string $value ): void {
 		global $wpdb;
-		$wpdb->insert( $wpdb->prefix . 'aiagent_availability_log', [
+		$wpdb->insert( $wpdb->prefix . 'aia_availability_log', [
 			'user_id'    => $user_id,
 			'action'     => $action,
 			'value'      => substr( $value, 0, 191 ),

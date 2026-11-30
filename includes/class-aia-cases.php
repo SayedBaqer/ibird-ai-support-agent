@@ -18,9 +18,9 @@ class AIA_Cases {
 
 	const DIMS = 768;
 
-	private static function t(): string { global $wpdb; return $wpdb->prefix . 'aiagent_cases'; }
-	private static function tm(): string { global $wpdb; return $wpdb->prefix . 'aiagent_case_media'; }
-	private static function tn(): string { global $wpdb; return $wpdb->prefix . 'aiagent_case_notes'; }
+	private static function t(): string { global $wpdb; return $wpdb->prefix . 'aia_cases'; }
+	private static function tm(): string { global $wpdb; return $wpdb->prefix . 'aia_case_media'; }
+	private static function tn(): string { global $wpdb; return $wpdb->prefix . 'aia_case_notes'; }
 
 	const FIELDS = [ 'title_en', 'title_ar', 'symptom_en', 'symptom_ar', 'cause_en', 'cause_ar', 'fix_steps_en', 'fix_steps_ar', 'models', 'warranty_impact', 'escalate_when', 'status' ];
 
@@ -104,7 +104,7 @@ class AIA_Cases {
 		foreach ( self::media( $id ) as $m ) self::delete_media( (int) $m['id'] );
 		$wpdb->delete( self::tn(), [ 'case_id' => $id ] );
 		$wpdb->delete( self::t(), [ 'id' => $id ] );
-		$wpdb->update( $wpdb->prefix . 'aiagent_photos', [ 'case_id' => 0 ], [ 'case_id' => $id ] );
+		$wpdb->update( $wpdb->prefix . 'aia_photos', [ 'case_id' => 0 ], [ 'case_id' => $id ] );
 		return true;
 	}
 

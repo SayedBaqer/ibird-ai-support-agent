@@ -14,7 +14,7 @@ class AIA_Activator {
 		$p       = $wpdb->prefix;
 		$charset = $wpdb->get_charset_collate();
 
-		dbDelta( "CREATE TABLE {$p}aiagent_conversations (
+		dbDelta( "CREATE TABLE {$p}aia_conversations (
 			id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			public_key          CHAR(32)        NOT NULL,
 			ref                 VARCHAR(20)     NOT NULL DEFAULT '',
@@ -42,7 +42,7 @@ class AIA_Activator {
 			KEY idx_updated (updated_at)
 		) $charset;" );
 
-		dbDelta( "CREATE TABLE {$p}aiagent_messages (
+		dbDelta( "CREATE TABLE {$p}aia_messages (
 			id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			conversation_id BIGINT UNSIGNED NOT NULL,
 			sender          VARCHAR(10)     NOT NULL DEFAULT 'customer',
@@ -57,7 +57,7 @@ class AIA_Activator {
 			UNIQUE KEY uq_client_uuid (client_uuid)
 		) $charset;" );
 
-		dbDelta( "CREATE TABLE {$p}aiagent_availability_log (
+		dbDelta( "CREATE TABLE {$p}aia_availability_log (
 			id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			user_id    BIGINT UNSIGNED NOT NULL DEFAULT 0,
 			action     VARCHAR(20)     NOT NULL DEFAULT '',
@@ -67,7 +67,7 @@ class AIA_Activator {
 			KEY idx_created (created_at)
 		) $charset;" );
 
-		dbDelta( "CREATE TABLE {$p}aiagent_answers (
+		dbDelta( "CREATE TABLE {$p}aia_answers (
 			id                     BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			status                 VARCHAR(10)     NOT NULL DEFAULT 'live',
 			question_en            TEXT,
@@ -88,7 +88,7 @@ class AIA_Activator {
 			KEY idx_status (status, updated_at)
 		) $charset;" );
 
-		dbDelta( "CREATE TABLE {$p}aiagent_knowledge (
+		dbDelta( "CREATE TABLE {$p}aia_knowledge (
 			id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			source       VARCHAR(10)     NOT NULL DEFAULT 'post',
 			ref_id       BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -107,7 +107,7 @@ class AIA_Activator {
 			FULLTEXT KEY ft_norm (norm)
 		) $charset;" );
 
-		dbDelta( "CREATE TABLE {$p}aiagent_notes (
+		dbDelta( "CREATE TABLE {$p}aia_notes (
 			id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			status     VARCHAR(10)     NOT NULL DEFAULT 'live',
 			title      VARCHAR(191)    NOT NULL DEFAULT '',
@@ -122,7 +122,7 @@ class AIA_Activator {
 		) $charset;" );
 
 		// Phase 3: photo Case Library.
-		dbDelta( "CREATE TABLE {$p}aiagent_cases (
+		dbDelta( "CREATE TABLE {$p}aia_cases (
 			id                     BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			status                 VARCHAR(10)     NOT NULL DEFAULT 'draft',
 			title_en               VARCHAR(255)    NOT NULL DEFAULT '',
@@ -150,7 +150,7 @@ class AIA_Activator {
 			KEY idx_status (status, updated_at)
 		) $charset;" );
 
-		dbDelta( "CREATE TABLE {$p}aiagent_case_media (
+		dbDelta( "CREATE TABLE {$p}aia_case_media (
 			id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			case_id       BIGINT UNSIGNED NOT NULL,
 			attachment_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -162,7 +162,7 @@ class AIA_Activator {
 			KEY idx_case (case_id)
 		) $charset;" );
 
-		dbDelta( "CREATE TABLE {$p}aiagent_case_notes (
+		dbDelta( "CREATE TABLE {$p}aia_case_notes (
 			id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			case_id        BIGINT UNSIGNED NOT NULL,
 			author_user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -173,7 +173,7 @@ class AIA_Activator {
 			KEY idx_case (case_id, id)
 		) $charset;" );
 
-		dbDelta( "CREATE TABLE {$p}aiagent_photos (
+		dbDelta( "CREATE TABLE {$p}aia_photos (
 			id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 			conversation_id BIGINT UNSIGNED NOT NULL,
 			message_id      BIGINT UNSIGNED NOT NULL DEFAULT 0,
@@ -197,19 +197,19 @@ class AIA_Activator {
 		if ( get_option( AIA_Availability::OPTION ) === false ) {
 			add_option( AIA_Availability::OPTION, AIA_Availability::defaults(), '', 'no' );
 		}
-		if ( ! get_option( 'aiagent_secret' ) ) {
-			add_option( 'aiagent_secret', wp_generate_password( 48, false, false ), '', 'no' );
+		if ( ! get_option( 'aia_secret' ) ) {
+			add_option( 'aia_secret', wp_generate_password( 48, false, false ), '', 'no' );
 		}
 
-		if ( ! wp_next_scheduled( 'aiagent_daily_cleanup' ) ) {
-			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'aiagent_daily_cleanup' );
+		if ( ! wp_next_scheduled( 'aia_daily_cleanup' ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'aia_daily_cleanup' );
 		}
 
 		// First install (or upgrade to the knowledge index): build it in the background.
-		if ( ! (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aiagent_knowledge" ) && ! wp_next_scheduled( 'aiagent_reindex_start' ) ) {
-			wp_schedule_single_event( time() + 30, 'aiagent_reindex_start' );
+		if ( ! (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aia_knowledge" ) && ! wp_next_scheduled( 'aia_reindex_start' ) ) {
+			wp_schedule_single_event( time() + 30, 'aia_reindex_start' );
 		}
 
-		update_option( 'aiagent_db_version', AIA_VERSION );
+		update_option( 'aia_db_version', AIA_VERSION );
 	}
 }

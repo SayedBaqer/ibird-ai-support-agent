@@ -15,7 +15,7 @@ class AIA_Gemini {
 
 	public static function key(): string {
 		if ( defined( 'AIAGENT_GEMINI_KEY' ) && AIAGENT_GEMINI_KEY ) return (string) AIAGENT_GEMINI_KEY;
-		return (string) get_option( 'aiagent_gemini_key', '' );
+		return (string) get_option( 'aia_gemini_key', '' );
 	}
 
 	public static function configured(): bool {
@@ -42,14 +42,14 @@ class AIA_Gemini {
 		$config = [ 'temperature' => 0.2, 'maxOutputTokens' => $max_tokens ];
 		if ( $schema ) { $config['responseMimeType'] = 'application/json'; $config['responseSchema'] = $schema; }
 		// Thinking tokens are billed as output and slow replies: off, unless this model rejects the setting.
-		if ( ! get_option( 'aiagent_no_thinking_cfg' ) ) $config['thinkingConfig'] = [ 'thinkingBudget' => 0 ];
+		if ( ! get_option( 'aia_no_thinking_cfg' ) ) $config['thinkingConfig'] = [ 'thinkingBudget' => 0 ];
 
 		$body = [ 'contents' => $contents, 'generationConfig' => $config ];
 		if ( $system !== '' ) $body['systemInstruction'] = [ 'parts' => [ [ 'text' => $system ] ] ];
 
 		$r = self::post( 'models/' . rawurlencode( self::model( $purpose ) ) . ':generateContent', $body );
 		if ( ! $r['ok'] && $r['status'] === 400 && stripos( $r['error'], 'thinking' ) !== false && isset( $config['thinkingConfig'] ) ) {
-			update_option( 'aiagent_no_thinking_cfg', 1, false );
+			update_option( 'aia_no_thinking_cfg', 1, false );
 			unset( $body['generationConfig']['thinkingConfig'] );
 			$r = self::post( 'models/' . rawurlencode( self::model( $purpose ) ) . ':generateContent', $body );
 		}

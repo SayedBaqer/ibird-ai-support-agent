@@ -6,21 +6,30 @@ defined( 'ABSPATH' ) || exit;
  * Online: a release tagged vX.Y.Z with a ZIP asset appears as a normal WordPress
  * plugin update, and "Update now" (wp-admin or the iBird app) installs it at once.
  *
- * Releases are built by .github/workflows/release.yml when a v* tag is pushed.
+ * Releases are built by .github/workflows/release.yml when a v* tag is pushed. The ZIP is
+ * ai-support-agent.zip with the folder ai-support-agent/, exactly like 1.x releases.
  * The repository is public, so no token is needed; a token (Settings) only raises
  * GitHub's rate limit, or is required if the repository is ever made private.
  */
 class AIA_Updater {
 
 	const GITHUB_REPO = 'SayedBaqer/ibird-ai-support-agent';
-	const CACHE       = 'aiagent_github_release';
-	const SLUG        = 'ibird-ai-support-agent';
+	const CACHE       = 'aia_github_release';
+	const SLUG        = 'ai-support-agent';   // installed folder (same as 1.x, so 1.x sites update in place)
+	const ASSET       = 'ai-support-agent.zip';
 
 	public function init(): void {
 		add_filter( 'pre_set_site_transient_update_plugins', [ $this, 'check_for_update' ] );
 		add_filter( 'plugins_api',                           [ $this, 'plugin_info' ], 20, 3 );
 		add_filter( 'upgrader_source_selection',             [ $this, 'fix_folder_name' ], 10, 4 );
 		add_filter( 'upgrader_pre_download',                 [ $this, 'auth_download' ], 10, 3 );
+		add_filter( 'auto_update_plugin',                    [ $this, 'auto_update' ], 10, 2 );
+	}
+
+	/** Background updates like 1.x had, unless switched off in Settings → Updates. */
+	public function auto_update( $update, $item ) {
+		if ( isset( $item->plugin ) && $item->plugin === $this->basename() ) return (bool) AIA_Settings::get( 'auto_update' );
+		return $update;
 	}
 
 	public static function repo(): string {
@@ -155,7 +164,9 @@ class AIA_Updater {
 	/** The release's ZIP asset (public: direct download; private: API asset URL), else the source ZIP. */
 	private function zip_url( array $release ): string {
 		$private = self::token() !== '' && self::is_private();
-		foreach ( (array) ( $release['assets'] ?? [] ) as $a ) {
+		$assets = (array) ( $release['assets'] ?? [] );
+		usort( $assets, function ( $a, $b ) { return ( ( $b['name'] ?? '' ) === self::ASSET ) <=> ( ( $a['name'] ?? '' ) === self::ASSET ); } );
+		foreach ( $assets as $a ) {
 			if ( substr( (string) ( $a['name'] ?? '' ), -4 ) === '.zip' ) {
 				return (string) ( $private ? ( $a['url'] ?? '' ) : ( $a['browser_download_url'] ?? '' ) );
 			}
@@ -164,12 +175,12 @@ class AIA_Updater {
 	}
 
 	private static function is_private(): bool {
-		$c = get_transient( 'aiagent_github_private' );
+		$c = get_transient( 'aia_github_private' );
 		if ( $c !== false ) return (bool) $c;
 		$resp = wp_remote_get( 'https://api.github.com/repos/' . self::repo(), [ 'timeout' => 10, 'headers' => self::headers() ] );
 		$private = ! is_wp_error( $resp ) && wp_remote_retrieve_response_code( $resp ) === 200
 			&& ! empty( json_decode( wp_remote_retrieve_body( $resp ), true )['private'] );
-		set_transient( 'aiagent_github_private', $private ? 1 : 0, 6 * HOUR_IN_SECONDS );
+		set_transient( 'aia_github_private', $private ? 1 : 0, 6 * HOUR_IN_SECONDS );
 		return $private;
 	}
 

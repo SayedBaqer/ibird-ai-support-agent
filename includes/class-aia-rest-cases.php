@@ -92,7 +92,7 @@ class AIA_Rest_Cases {
 
 	public static function delete_photo( WP_REST_Request $req ) {
 		global $wpdb;
-		$owner = (int) $wpdb->get_var( $wpdb->prepare( "SELECT case_id FROM {$wpdb->prefix}aiagent_case_media WHERE id = %d", (int) $req['mid'] ) );
+		$owner = (int) $wpdb->get_var( $wpdb->prepare( "SELECT case_id FROM {$wpdb->prefix}aia_case_media WHERE id = %d", (int) $req['mid'] ) );
 		if ( $owner !== (int) $req['id'] ) return new WP_Error( 'aiagent_not_found', 'Photo not found.', [ 'status' => 404 ] );
 		AIA_Cases::delete_media( (int) $req['mid'] );
 		return new WP_REST_Response( [ 'ok' => true ], 200 );

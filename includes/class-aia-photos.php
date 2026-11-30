@@ -9,9 +9,9 @@ defined( 'ABSPATH' ) || exit;
  */
 class AIA_Photos {
 
-	const DIR = 'aiagent-private';
+	const DIR = 'aia-private';
 
-	private static function t(): string { global $wpdb; return $wpdb->prefix . 'aiagent_photos'; }
+	private static function t(): string { global $wpdb; return $wpdb->prefix . 'aia_photos'; }
 
 	public static function dir(): string {
 		return trailingslashit( wp_upload_dir( null, false )['basedir'] ) . self::DIR;
@@ -114,7 +114,7 @@ class AIA_Photos {
 		$days = max( 1, (int) AIA_Settings::get( 'photo_days' ) );
 		$cut  = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
 		$rows = $wpdb->get_results( $wpdb->prepare(
-			'SELECT p.* FROM ' . self::t() . " p LEFT JOIN {$wpdb->prefix}aiagent_conversations c ON c.id = p.conversation_id
+			'SELECT p.* FROM ' . self::t() . " p LEFT JOIN {$wpdb->prefix}aia_conversations c ON c.id = p.conversation_id
 			  WHERE ( p.created_at < %s AND NOT ( p.consent = 1 AND p.case_id > 0 ) ) OR c.id IS NULL LIMIT 500",
 			$cut
 		), ARRAY_A );

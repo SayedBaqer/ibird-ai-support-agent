@@ -17,15 +17,16 @@ class AIA_Warranty {
 	 *   reason: unavailable | nomatch. Not-found and wrong-mobile both give "nomatch".
 	 */
 	public static function lookup( string $input, string $mobile ): array {
-		if ( ! self::available() ) return [ 'ok' => false, 'reason' => 'unavailable' ];
 		$input = trim( AIA_Util::digits_to_ascii( $input ) );
+		$istock = self::available();
+		if ( ! $istock && ! AIA_Legacy::table_exists( 'serial_registry' ) ) return [ 'ok' => false, 'reason' => 'unavailable' ];
 		if ( $input === '' || AIA_Util::digits( $mobile ) === '' ) return [ 'ok' => false, 'reason' => 'nomatch' ];
 
 		$lines = [];
-		$sale  = isb_bridge()->find_sale_by_serial( $input );
+		$sale  = $istock ? isb_bridge()->find_sale_by_serial( $input ) : null;
 		if ( $sale ) {
 			$lines = [ $sale['item'] ];
-		} else {
+		} elseif ( $istock ) {
 			$sale = isb_bridge()->find_sale_by_number( $input );
 			if ( $sale ) {
 				foreach ( (array) $sale['items'] as $it ) {
@@ -33,13 +34,33 @@ class AIA_Warranty {
 				}
 			}
 		}
-		if ( ! $sale || ! self::phone_ok( $mobile, (array) $sale['phones'] ) ) return [ 'ok' => false, 'reason' => 'nomatch' ];
-
-		$out = [];
-		foreach ( $lines as $it ) {
-			$out[] = self::describe_line( $it, (string) $sale['issue_date'] );
+		if ( $sale ) {
+			if ( ! self::phone_ok( $mobile, (array) $sale['phones'] ) ) return [ 'ok' => false, 'reason' => 'nomatch' ];
+			$out = [];
+			foreach ( $lines as $it ) $out[] = self::describe_line( $it, (string) $sale['issue_date'] );
+			return [ 'ok' => true, 'lines' => $out ];
 		}
-		return [ 'ok' => true, 'lines' => $out ];
+
+		// Fallback: the serial register kept by AI Support Agent 1.x.
+		$old = AIA_Legacy::find_serial( $input );
+		if ( $old && self::phone_ok( $mobile, [ $old['phone'] ] ) ) {
+			return [ 'ok' => true, 'lines' => [ self::describe_dates( $old['model'], $input, $old['purchased'], $old['until'] ) ] ];
+		}
+		return [ 'ok' => false, 'reason' => 'nomatch' ];
+	}
+
+	/** A line with an explicit warranty end date (1.x register). */
+	public static function describe_dates( string $name, string $serial, ?string $purchased, ?string $until ): array {
+		$tz  = wp_timezone();
+		$p   = $purchased ? DateTimeImmutable::createFromFormat( '!Y-m-d', substr( $purchased, 0, 10 ), $tz ) : false;
+		$u   = $until ? DateTimeImmutable::createFromFormat( '!Y-m-d', substr( $until, 0, 10 ), $tz ) : false;
+		$res = [ 'name' => $name, 'product_id' => 0, 'serial' => $serial, 'purchased' => $p ? $p->format( 'd/m/Y' ) : '', 'label' => '', 'status' => 'unknown', 'expires' => '', 'days_left' => 0 ];
+		if ( ! $u ) return $res;
+		$today = new DateTimeImmutable( 'today', $tz );
+		$res['expires'] = $u->format( 'd/m/Y' );
+		if ( $u >= $today ) { $res['status'] = 'active'; $res['days_left'] = (int) $today->diff( $u )->days; }
+		else $res['status'] = 'expired';
+		return $res;
 	}
 
 	private static function phone_ok( string $mobile, array $phones ): bool {

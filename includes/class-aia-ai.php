@@ -105,7 +105,7 @@ class AIA_AI {
 		if ( ! $c ) return [];
 		global $wpdb;
 		$rows = $wpdb->get_results( $wpdb->prepare(
-			"SELECT sender, text FROM {$wpdb->prefix}aiagent_messages WHERE conversation_id = %d AND sender IN ('customer','ai','staff') AND text <> '' ORDER BY id DESC LIMIT 6",
+			"SELECT sender, text FROM {$wpdb->prefix}aia_messages WHERE conversation_id = %d AND sender IN ('customer','ai','staff') AND text <> '' ORDER BY id DESC LIMIT 6",
 			(int) $c['id']
 		), ARRAY_A );
 		$rows = array_reverse( (array) $rows );

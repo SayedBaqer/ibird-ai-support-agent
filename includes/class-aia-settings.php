@@ -7,7 +7,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class AIA_Settings {
 
-	const OPTION = 'aiagent_settings';
+	const OPTION = 'aia_settings';
 
 	private static ?array $cache = null;
 
@@ -32,7 +32,7 @@ class AIA_Settings {
 			'limit_handoffs_day'   => 5,
 			'limit_convs_day'      => 15,
 			'limit_photos_day'     => 5,
-			// Gemini (free tier). The key itself is stored separately (option aiagent_gemini_key or wp-config constant).
+			// Gemini (free tier). The key itself is stored separately (option aia_gemini_key or wp-config constant).
 			'ai_enabled'           => 1,
 			'ai_model_chat'        => 'gemini-flash-lite-latest',
 			'ai_model_vision'      => 'gemini-flash-latest',
@@ -49,6 +49,7 @@ class AIA_Settings {
 			'match_low'            => 35,               // % overlap to offer it as "Did you mean"
 			'retention_days'       => 180,
 			'delete_on_uninstall'  => 0,
+			'auto_update'          => 1,                // install new GitHub releases in the background
 		];
 	}
 

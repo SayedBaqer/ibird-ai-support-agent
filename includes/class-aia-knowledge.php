@@ -13,14 +13,14 @@ class AIA_Knowledge {
 	const CHUNK = 700;   // characters per chunk (~150–200 tokens)
 	const TYPES = [ 'product', 'page', 'post' ];
 
-	private static function t(): string { global $wpdb; return $wpdb->prefix . 'aiagent_knowledge'; }
-	private static function tn(): string { global $wpdb; return $wpdb->prefix . 'aiagent_notes'; }
+	private static function t(): string { global $wpdb; return $wpdb->prefix . 'aia_knowledge'; }
+	private static function tn(): string { global $wpdb; return $wpdb->prefix . 'aia_notes'; }
 
 	public static function init(): void {
 		add_action( 'save_post', [ __CLASS__, 'on_save' ], 20, 2 );
 		add_action( 'before_delete_post', [ __CLASS__, 'on_delete' ] );
 		add_action( 'wp_trash_post', [ __CLASS__, 'on_delete' ] );
-		add_action( 'aiagent_reindex_batch', [ __CLASS__, 'reindex_batch' ] );
+		add_action( 'aia_reindex_batch', [ __CLASS__, 'reindex_batch' ] );
 	}
 
 	public static function on_save( $post_id, $post ): void {
@@ -144,7 +144,7 @@ class AIA_Knowledge {
 	// ── Full rebuild (in batches, through WP-Cron) ──────────────────────────
 
 	public static function start_rebuild(): void {
-		update_option( 'aiagent_reindex', [ 'after' => 0, 'done' => 0, 'started' => time(), 'finished' => 0 ], false );
+		update_option( 'aia_reindex', [ 'after' => 0, 'done' => 0, 'started' => time(), 'finished' => 0 ], false );
 		global $wpdb;
 		$wpdb->query( 'DELETE FROM ' . self::t() . " WHERE source = 'post'" ); // phpcs:ignore
 		self::reindex_batch();
@@ -152,7 +152,7 @@ class AIA_Knowledge {
 
 	/** 40 items per run; schedules the next run until everything is indexed. */
 	public static function reindex_batch(): void {
-		$st = get_option( 'aiagent_reindex', [] );
+		$st = get_option( 'aia_reindex', [] );
 		if ( ! is_array( $st ) || ! empty( $st['finished'] ) ) return;
 		global $wpdb;
 		$in  = "'" . implode( "','", array_map( 'esc_sql', self::TYPES ) ) . "'";
@@ -163,10 +163,10 @@ class AIA_Knowledge {
 			foreach ( self::note_ids() as $nid ) self::index_note( $nid );
 		} else {
 			$st['after'] = (int) end( $ids );
-			wp_schedule_single_event( time() + 5, 'aiagent_reindex_batch' );
+			wp_schedule_single_event( time() + 5, 'aia_reindex_batch' );
 		}
 		$st['done'] = (int) $st['done'] + count( $ids );
-		update_option( 'aiagent_reindex', $st, false );
+		update_option( 'aia_reindex', $st, false );
 	}
 
 	public static function status(): array {
@@ -175,7 +175,7 @@ class AIA_Knowledge {
 		foreach ( (array) $wpdb->get_results( 'SELECT type, COUNT(DISTINCT ref_id) n, COUNT(*) c FROM ' . self::t() . ' GROUP BY type', ARRAY_A ) as $r ) { // phpcs:ignore
 			$counts[ $r['type'] ] = [ 'items' => (int) $r['n'], 'chunks' => (int) $r['c'] ];
 		}
-		$st = get_option( 'aiagent_reindex', [] );
+		$st = get_option( 'aia_reindex', [] );
 		return [
 			'counts'     => $counts,
 			'rebuilding' => is_array( $st ) && ! empty( $st['started'] ) && empty( $st['finished'] ),

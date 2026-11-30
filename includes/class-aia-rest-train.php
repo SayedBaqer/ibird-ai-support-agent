@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class AIA_Rest_Train {
 
-	const DISMISSED = 'aiagent_dismissed';
+	const DISMISSED = 'aia_dismissed';
 
 	public static function register_routes(): void {
 		$staff = [ 'AIA_Rest_App', 'auth' ];
@@ -232,7 +232,7 @@ class AIA_Rest_Train {
 	 */
 	public static function from_message( WP_REST_Request $req ) {
 		global $wpdb;
-		$tm  = $wpdb->prefix . 'aiagent_messages';
+		$tm  = $wpdb->prefix . 'aia_messages';
 		$msg = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tm} WHERE id = %d", (int) $req->get_param( 'message_id' ) ), ARRAY_A );
 		if ( ! $msg || $msg['sender'] !== 'staff' ) return new WP_Error( 'aiagent_bad_message', 'Pick one of the team’s replies.', [ 'status' => 400 ] );
 		$c = AIA_Conversations::get( (int) $msg['conversation_id'] );
@@ -270,8 +270,8 @@ class AIA_Rest_Train {
 		$days = max( 1, min( 180, (int) ( $req->get_param( 'days' ) ?: 30 ) ) );
 		$rows = $wpdb->get_results( $wpdb->prepare(
 			"SELECT m.id, m.conversation_id, m.text, m.created_at, c.lang
-			   FROM {$wpdb->prefix}aiagent_messages m
-			   JOIN {$wpdb->prefix}aiagent_conversations c ON c.id = m.conversation_id
+			   FROM {$wpdb->prefix}aia_messages m
+			   JOIN {$wpdb->prefix}aia_conversations c ON c.id = m.conversation_id
 			  WHERE m.sender = 'customer' AND m.layer = 'unanswered' AND m.created_at >= %s
 			  ORDER BY m.id DESC LIMIT 1000",
 			gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS )
@@ -390,8 +390,8 @@ class AIA_Rest_Train {
 		if ( $req->has_param( 'gemini_key' ) ) {
 			// Write-only: never returned. Empty string removes it.
 			$key = trim( sanitize_text_field( (string) $req->get_param( 'gemini_key' ) ) );
-			if ( $key === '' ) delete_option( 'aiagent_gemini_key' ); else update_option( 'aiagent_gemini_key', $key, false );
-			delete_option( 'aiagent_no_thinking_cfg' );
+			if ( $key === '' ) delete_option( 'aia_gemini_key' ); else update_option( 'aia_gemini_key', $key, false );
+			delete_option( 'aia_no_thinking_cfg' );
 		}
 		if ( isset( $set['match_high'], $set['match_low'] ) && $set['match_low'] > $set['match_high'] ) {
 			return new WP_Error( 'aiagent_bad_setting', '"Suggest" must be lower than "send".', [ 'status' => 400 ] );
@@ -406,7 +406,7 @@ class AIA_Rest_Train {
 		global $wpdb;
 		$days  = max( 1, min( 90, (int) ( $req->get_param( 'days' ) ?: 7 ) ) );
 		$since = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
-		$tm = $wpdb->prefix . 'aiagent_messages'; $tc = $wpdb->prefix . 'aiagent_conversations'; $ta = $wpdb->prefix . 'aiagent_answers';
+		$tm = $wpdb->prefix . 'aia_messages'; $tc = $wpdb->prefix . 'aia_conversations'; $ta = $wpdb->prefix . 'aia_answers';
 
 		$layers = [];
 		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT layer, COUNT(*) n FROM {$tm} WHERE sender = 'ai' AND created_at >= %s GROUP BY layer", $since ), ARRAY_A ) as $r ) {

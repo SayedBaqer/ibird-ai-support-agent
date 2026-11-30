@@ -14,7 +14,7 @@ class AIA_Guard {
 	}
 
 	public static function ip_hash(): string {
-		return hash_hmac( 'sha256', self::ip(), (string) get_option( 'aiagent_secret', 'aiagent' ) );
+		return hash_hmac( 'sha256', self::ip(), (string) get_option( 'aia_secret', 'aiagent' ) );
 	}
 
 	/**

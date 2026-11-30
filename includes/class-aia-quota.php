@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class AIA_Quota {
 
-	const OPTION = 'aiagent_quota';
+	const OPTION = 'aia_quota';
 
 	public static function day(): string {
 		return ( new DateTimeImmutable( 'now', new DateTimeZone( 'America/Los_Angeles' ) ) )->format( 'Y-m-d' );
@@ -54,7 +54,7 @@ class AIA_Quota {
 	 * @return true|WP_Error code aiagent_quota (daily cap), aiagent_paused (Google said 429), aiagent_busy (per-minute)
 	 */
 	public static function allow( string $purpose, bool $verified = true ) {
-		$pause = get_transient( 'aiagent_ai_pause_' . $purpose );
+		$pause = get_transient( 'aia_ai_pause_' . $purpose );
 		if ( $pause ) return new WP_Error( 'aiagent_paused', 'AI is paused after a quota error from Google.', [ 'status' => 503, 'until' => (int) $pause ] );
 
 		$q     = self::load();
@@ -65,7 +65,7 @@ class AIA_Quota {
 		}
 		if ( $used >= $limit ) return new WP_Error( 'aiagent_quota', 'Today’s AI allowance is used up.', [ 'status' => 503 ] );
 
-		$key = 'aiagent_rpm_' . $purpose . '_' . floor( time() / 60 );
+		$key = 'aia_rpm_' . $purpose . '_' . floor( time() / 60 );
 		$min = (int) get_transient( $key );
 		if ( $min >= self::rpm( $purpose ) ) return new WP_Error( 'aiagent_busy', 'Too many AI requests this minute.', [ 'status' => 503 ] );
 		set_transient( $key, $min + 1, 70 );
@@ -83,7 +83,7 @@ class AIA_Quota {
 	public static function trip( string $purpose, string $message ): void {
 		$daily = (bool) preg_match( '/per\s*day|daily|PerDay/i', $message );
 		$secs  = $daily ? self::until_reset() : 90;
-		set_transient( 'aiagent_ai_pause_' . $purpose, time() + $secs, $secs );
+		set_transient( 'aia_ai_pause_' . $purpose, time() + $secs, $secs );
 		$q = self::load();
 		$q['errors'] = (int) $q['errors'] + 1;
 		$q['last_error'] = AIA_Util::cut( $message, 200 );
@@ -94,7 +94,7 @@ class AIA_Quota {
 		$q   = self::load();
 		$out = [ 'day' => $q['day'], 'resets_in_minutes' => (int) ceil( self::until_reset() / 60 ), 'errors' => (int) $q['errors'], 'last_error' => (string) ( $q['last_error'] ?? '' ) ];
 		foreach ( self::limits() as $p => $lim ) {
-			$pause = (int) get_transient( 'aiagent_ai_pause_' . $p );
+			$pause = (int) get_transient( 'aia_ai_pause_' . $p );
 			$out['purposes'][ $p ] = [
 				'used'         => (int) ( $q['requests'][ $p ] ?? 0 ),
 				'limit'        => $lim,
