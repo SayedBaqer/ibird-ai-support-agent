@@ -5,6 +5,7 @@
 #
 #   1. Bump the version in ai-support-agent.php (header "Version:" and AIA_VERSION).
 #   2. Merge to main, then:  git tag v2.0.0 && git push origin v2.0.0
+#      (or press "Publish release" in AI Support → Settings → Updates, like iStock Suite / iRing).
 name: Release
 
 on:
@@ -42,5 +43,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Already published from wp-admin ("Publish release" button)? Then leave it as it is.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then echo "Release exists; nothing to do."; exit 0; fi
           gh release create "$GITHUB_REF_NAME" build/ai-support-agent.zip \
             --title "AI Support Agent $GITHUB_REF_NAME" --generate-notes

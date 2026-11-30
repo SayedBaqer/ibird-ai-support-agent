@@ -516,6 +516,8 @@ class AIA_Admin {
 						<label><input type="checkbox" name="clear_token" value="1"> Remove saved token</label></p>
 					<button class="button" name="do" value="save">Save</button>
 				</details>
+				<p><button class="button" name="do" value="publish" onclick="return confirm('Publish v<?php echo esc_js( AIA_VERSION ); ?> to GitHub? Every site using this plugin (and sites still on 1.x) will install it.')">Publish v<?php echo esc_html( AIA_VERSION ); ?> to GitHub</button>
+					<span class="description">Builds ai-support-agent.zip from this site's plugin files, like iStock Suite and iRing. Needs a token with write access. Raise the version first for each new release.</span></p>
 				<p><label><input type="checkbox" name="auto_update" value="1" <?php checked( AIA_Settings::get( 'auto_update' ) ); ?> onchange="this.form.querySelector('[name=do][value=save]').click()"> Install new versions automatically</label></p>
 			</form>
 		</div>
@@ -571,6 +573,9 @@ class AIA_Admin {
 			$msg = $s['checked'] ? ( $s['update_ready'] ? 'Version ' . $s['latest'] . ' is available.' : 'You have the latest version.' ) : 'Could not find a release on GitHub.';
 		} elseif ( $do === 'update' ) {
 			$r   = AIA_Updater::update_now();
+			$msg = $r['message'];
+		} elseif ( $do === 'publish' ) {
+			$r   = AIA_Updater::publish_release();
 			$msg = $r['message'];
 		}
 		wp_safe_redirect( add_query_arg( 'aia_msg', rawurlencode( $msg ), $back ) . '#updates' );

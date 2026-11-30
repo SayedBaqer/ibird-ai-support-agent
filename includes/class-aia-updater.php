@@ -266,4 +266,62 @@ class AIA_Updater {
 		}
 		return [ 'success' => true, 'updated' => true, 'installed' => $latest, 'latest' => $latest, 'message' => 'Updated to v' . $latest . '.' ];
 	}
+
+	// ── Publish a release from wp-admin (same as iStock Suite / iRing) ──────
+
+	/**
+	 * Creates GitHub release vX.Y.Z (the installed version) and attaches ai-support-agent.zip,
+	 * built from the plugin files on this site. Needs a token with write access to the repo.
+	 */
+	public static function publish_release(): array {
+		if ( ! current_user_can( 'manage_options' ) ) return [ 'success' => false, 'message' => 'Only an administrator can publish releases.' ];
+		$tok = self::token();
+		if ( $tok === '' ) return [ 'success' => false, 'message' => 'Save a GitHub token (with write access to the repository) first.' ];
+		$tag = 'v' . AIA_VERSION;
+		$api = 'https://api.github.com/repos/' . self::repo();
+		$h   = [ 'Authorization' => 'Bearer ' . $tok, 'Accept' => 'application/vnd.github.v3+json', 'Content-Type' => 'application/json', 'User-Agent' => 'AI-Support-Agent/' . AIA_VERSION ];
+
+		$zip = self::build_zip();
+		if ( $zip === '' ) return [ 'success' => false, 'message' => 'Could not build the plugin ZIP (ZipArchive missing or no write access).' ];
+
+		$resp = wp_remote_post( $api . '/releases', [ 'headers' => $h, 'timeout' => 20, 'body' => wp_json_encode( [
+			'tag_name' => $tag, 'name' => 'AI Support Agent ' . $tag, 'target_commitish' => 'main',
+			'body' => 'Release ' . $tag . ' — published from wp-admin. See the commit history for changes.', 'draft' => false, 'prerelease' => false,
+		] ) ] );
+		if ( is_wp_error( $resp ) ) return [ 'success' => false, 'message' => 'GitHub: ' . $resp->get_error_message() ];
+		$code = (int) wp_remote_retrieve_response_code( $resp );
+		$body = json_decode( wp_remote_retrieve_body( $resp ), true );
+		if ( $code === 422 ) return [ 'success' => false, 'message' => 'Release ' . $tag . ' already exists. Raise the version in ai-support-agent.php first.' ];
+		if ( $code !== 201 ) return [ 'success' => false, 'message' => 'Could not create the release: ' . ( $body['message'] ?? 'HTTP ' . $code ) ];
+
+		$upload = str_replace( '{?name,label}', '', (string) ( $body['upload_url'] ?? '' ) );
+		$url    = (string) ( $body['html_url'] ?? '' );
+		$up = wp_remote_post( $upload . '?name=' . self::ASSET, [ 'headers' => array_merge( $h, [ 'Content-Type' => 'application/zip' ] ), 'timeout' => 60, 'body' => $zip ] );
+		if ( is_wp_error( $up ) || (int) wp_remote_retrieve_response_code( $up ) !== 201 ) {
+			return [ 'success' => false, 'message' => 'Release created but the ZIP upload failed. Attach ai-support-agent.zip on GitHub by hand: ' . $url ];
+		}
+		delete_transient( self::CACHE );
+		return [ 'success' => true, 'message' => 'Published ' . $tag . ' with ai-support-agent.zip. Sites will see the update shortly.', 'url' => $url ];
+	}
+
+	/** The installed plugin as ai-support-agent.zip (folder ai-support-agent/), without .git, .github and docs. */
+	private static function build_zip(): string {
+		if ( ! class_exists( 'ZipArchive' ) ) return '';
+		if ( ! function_exists( 'wp_tempnam' ) ) require_once ABSPATH . 'wp-admin/includes/file.php';
+		$tmp = wp_tempnam( 'aia-release' ) . '.zip';
+		$zip = new ZipArchive();
+		if ( $zip->open( $tmp, ZipArchive::CREATE | ZipArchive::OVERWRITE ) !== true ) return '';
+		$base = rtrim( AIA_DIR, '/\\' );
+		$it   = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $base, RecursiveDirectoryIterator::SKIP_DOTS | RecursiveDirectoryIterator::FOLLOW_SYMLINKS ) );
+		foreach ( $it as $f ) {
+			if ( ! $f->isFile() ) continue;
+			$rel = str_replace( '\\', '/', substr( $f->getPathname(), strlen( $base ) + 1 ) );
+			if ( preg_match( '#^(\.git|\.github|docs|node_modules)(/|$)#', $rel ) || $rel === '.gitignore' ) continue;
+			$zip->addFile( $f->getPathname(), self::SLUG . '/' . $rel );
+		}
+		$zip->close();
+		$data = (string) file_get_contents( $tmp ); // phpcs:ignore
+		@unlink( $tmp ); // phpcs:ignore
+		return $data;
+	}
 }
