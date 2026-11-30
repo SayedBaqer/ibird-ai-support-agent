@@ -47,13 +47,21 @@ pushes. **Nothing new to register.**
 
 | Event | Who gets it | Title / body |
 |---|---|---|
-| A chat is handed off | every registered staff phone | `💬 Ali needs help` / the customer's last message (140 chars) |
-| New customer message, nobody has replied yet | every phone | `💬 Ali` / the message |
-| New customer message after someone replied | only that person's phones | `💬 Ali` / the message |
+| A chat is handed off | staff switched **on duty** in the app (everyone if nobody uses the duty switch) | `💬 Ali needs help` / the customer's last message (140 chars) |
+| New customer message, nobody has replied yet | the same on-duty staff | `💬 Ali` / the message |
+| New customer message after someone replied | **only that person's phones** (even if they went off duty) | `💬 Ali` / the message |
+| After **Release** | back to the on-duty staff | `💬 Ali` / the message |
+| Chat closed | nobody | |
 
 Payload: `{ "type": "support", "conversationId": 42 }` → open the chat screen for conversation 42.
 
-No pushes are sent while chat is off (stopped, snoozed, holiday, outside hours, nobody on duty).
+No new hand-offs (so no hand-off pushes) while chat is off (stopped, snoozed, holiday, outside
+hours, nobody on duty): customers get the WhatsApp button instead. Chats already handed off carry on
+and keep notifying as above.
+
+**Built in the iBird app** (iring-online `native/`, build 115+): Support / Train / Manage as in this guide,
+including chat photos, Save as case, knowledge notes, photo cases, Gemini in Try it, AI use, knowledge
+index and updates. QA mock of these routes: `native/tools/qa/mock-aia-server.js`.
 
 ## 3. Support tab
 

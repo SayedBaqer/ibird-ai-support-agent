@@ -9,11 +9,16 @@ notification side is already built in iStock Suite (`ISB_Push`, 3.6.136 and late
 
 ## Rule
 
-1. The AI can't answer, so the conversation is handed off. **Every** staff phone gets one alert.
+1. The AI can't answer and chat is on, so the conversation is handed off. Every phone of the staff
+   switched **on duty** gets one alert (everyone, if nobody uses the duty switch).
 2. The first staff member to reply **takes** the conversation (`assigned_user_id` = their WP user ID).
 3. From then on, new customer messages notify **only that person's phones**. Nobody else is
    notified, and nobody else can reply unless an admin takes it over.
-4. Released or closed conversations stop notifying.
+4. **Release** puts it back to the on-duty staff; **closed** conversations stop notifying.
+5. While chat is off there are no new hand-offs (WhatsApp button instead), so no hand-off alerts.
+
+iStock Suite (`ISB_Push`, 3.6.136+) does the sending and reads the on-duty list from
+`AIA_Availability::on_duty_users()`.
 
 ## 1. Fire two actions (that's all the notifications need)
 
