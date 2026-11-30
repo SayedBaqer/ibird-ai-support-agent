@@ -503,7 +503,12 @@ class AIA_Admin {
 			<p class="description">New versions come from GitHub releases of <code><?php echo esc_html( $u['repo'] ); ?></code> and appear under Plugins like any other update. The iBird app can also run “Update now”.</p>
 			<table class="widefat striped" style="max-width:720px">
 				<tr><td>Installed</td><td>v<?php echo esc_html( $u['installed'] ); ?></td></tr>
-				<tr><td>Latest release</td><td><?php echo $u['latest'] !== '' ? 'v' . esc_html( $u['latest'] ) . ( $u['update_ready'] ? ' <strong>· update available</strong>' : ' · up to date' ) : 'none found (no release yet, or GitHub not reachable)'; ?></td></tr>
+				<tr><td>Latest release</td><td><?php
+					if ( $u['latest'] === '' ) echo 'none found (no release yet, or GitHub not reachable)';
+					elseif ( $u['update_ready'] ) echo 'v' . esc_html( $u['latest'] ) . ' <strong>· update available</strong>';
+					elseif ( version_compare( $u['latest'], AIA_VERSION, '<' ) ) echo 'v' . esc_html( $u['latest'] ) . ' · older than this site (v' . esc_html( AIA_VERSION ) . '): publish this version to GitHub so future versions can update';
+					else echo 'v' . esc_html( $u['latest'] ) . ' · up to date';
+					?></td></tr>
 			</table>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:10px">
 				<input type="hidden" name="action" value="aia_updates">
