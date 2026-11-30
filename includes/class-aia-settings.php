@@ -31,6 +31,20 @@ class AIA_Settings {
 			'limit_lookups_hour'   => 5,
 			'limit_handoffs_day'   => 5,
 			'limit_convs_day'      => 15,
+			'limit_photos_day'     => 5,
+			// Gemini (free tier). The key itself is stored separately (option aiagent_gemini_key or wp-config constant).
+			'ai_enabled'           => 1,
+			'ai_model_chat'        => 'gemini-flash-lite-latest',
+			'ai_model_vision'      => 'gemini-flash-latest',
+			'ai_model_embed'       => 'gemini-embedding-2',
+			'ai_limit_chat'        => 400,              // per day; keep under Google's free daily limit
+			'ai_limit_vision'      => 15,
+			'ai_limit_embed'       => 800,
+			'ai_reserved_pct'      => 40,               // share of chat calls kept for verified owners
+			'ai_visitor_day'       => 10,               // AI answers per visitor per day
+			'ai_rules'             => '',               // extra instructions added to the assistant's rules
+			'case_match'           => 70,               // % photo similarity to consider a saved case
+			'photo_days'           => 30,               // keep customer photos this long (unless used in a case)
 			'match_high'           => 60,               // % overlap for a saved answer to be sent as is
 			'match_low'            => 35,               // % overlap to offer it as "Did you mean"
 			'retention_days'       => 180,

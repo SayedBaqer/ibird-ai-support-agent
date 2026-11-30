@@ -50,6 +50,89 @@ class AIA_Rest_Train {
 		register_rest_route( AIA_NS, '/app/stats', [
 			'methods' => 'GET', 'callback' => [ __CLASS__, 'stats' ], 'permission_callback' => $staff,
 		] );
+		register_rest_route( AIA_NS, '/app/notes', [
+			[ 'methods' => 'GET',  'callback' => [ __CLASS__, 'list_notes' ],  'permission_callback' => $staff ],
+			[ 'methods' => 'POST', 'callback' => [ __CLASS__, 'create_note' ], 'permission_callback' => $staff ],
+		] );
+		register_rest_route( AIA_NS, '/app/notes/' . $id, [
+			[ 'methods' => 'GET',              'callback' => [ __CLASS__, 'get_note' ],    'permission_callback' => $staff ],
+			[ 'methods' => 'POST, PUT, PATCH', 'callback' => [ __CLASS__, 'update_note' ], 'permission_callback' => $staff ],
+			[ 'methods' => 'DELETE',           'callback' => [ __CLASS__, 'delete_note' ], 'permission_callback' => $staff ],
+		] );
+		register_rest_route( AIA_NS, '/app/knowledge', [
+			[ 'methods' => 'GET',  'callback' => [ __CLASS__, 'knowledge_status' ],  'permission_callback' => $staff ],
+			[ 'methods' => 'POST', 'callback' => [ __CLASS__, 'knowledge_rebuild' ], 'permission_callback' => $admin ],
+		] );
+		register_rest_route( AIA_NS, '/app/update', [
+			[ 'methods' => 'GET',  'callback' => [ __CLASS__, 'update_status' ], 'permission_callback' => $staff ],
+			[ 'methods' => 'POST', 'callback' => [ __CLASS__, 'update_now' ],    'permission_callback' => $admin ],
+		] );
+	}
+
+	// ── Knowledge notes + index ─────────────────────────────────────────────
+
+	const NOTE_FIELDS = [ 'title', 'body_en', 'body_ar', 'link_url', 'product_id', 'status' ];
+
+	private static function note_fields( WP_REST_Request $req ): array {
+		$f = [];
+		foreach ( self::NOTE_FIELDS as $k ) if ( $req->has_param( $k ) ) $f[ $k ] = $req->get_param( $k );
+		return $f;
+	}
+
+	public static function list_notes( WP_REST_Request $req ): WP_REST_Response {
+		return self::etag( $req, AIA_Knowledge::notes( sanitize_text_field( (string) $req->get_param( 'q' ) ) ) );
+	}
+
+	public static function get_note( WP_REST_Request $req ) {
+		$n = AIA_Knowledge::get_note( (int) $req['id'] );
+		return $n ? self::etag( $req, AIA_Knowledge::note_row( $n ) ) : new WP_Error( 'aiagent_not_found', 'Note not found.', [ 'status' => 404 ] );
+	}
+
+	public static function create_note( WP_REST_Request $req ) {
+		$r = AIA_Knowledge::save_note( 0, self::note_fields( $req ), self::me() );
+		return is_wp_error( $r ) ? $r : new WP_REST_Response( AIA_Knowledge::note_row( $r ), 201 );
+	}
+
+	public static function update_note( WP_REST_Request $req ) {
+		$r = AIA_Knowledge::save_note( (int) $req['id'], self::note_fields( $req ), self::me() );
+		return is_wp_error( $r ) ? $r : new WP_REST_Response( AIA_Knowledge::note_row( $r ), 200 );
+	}
+
+	public static function delete_note( WP_REST_Request $req ) {
+		return AIA_Knowledge::delete_note( (int) $req['id'] ) ? new WP_REST_Response( [ 'ok' => true ], 200 ) : new WP_Error( 'aiagent_not_found', 'Note not found.', [ 'status' => 404 ] );
+	}
+
+	public static function knowledge_status( WP_REST_Request $req ): WP_REST_Response {
+		return new WP_REST_Response( AIA_Knowledge::status() + [ 'ai' => self::ai_status() ], 200 );
+	}
+
+	public static function knowledge_rebuild( WP_REST_Request $req ): WP_REST_Response {
+		AIA_Knowledge::start_rebuild();
+		return new WP_REST_Response( AIA_Knowledge::status(), 200 );
+	}
+
+	public static function ai_status(): array {
+		return [
+			'enabled'    => (bool) AIA_Settings::get( 'ai_enabled' ),
+			'key_set'    => AIA_Gemini::configured(),
+			'key_in_config' => defined( 'AIAGENT_GEMINI_KEY' ) && AIAGENT_GEMINI_KEY,
+			'models'     => [ 'chat' => AIA_Gemini::model( 'chat' ), 'vision' => AIA_Gemini::model( 'vision' ), 'embed' => AIA_Gemini::model( 'embed' ) ],
+			'quota'      => AIA_Quota::status(),
+		];
+	}
+
+	// ── Plugin updates ──────────────────────────────────────────────────────
+
+	/** Installed vs latest GitHub release. `?fresh=1` asks GitHub now instead of the 6-hour cache. */
+	public static function update_status( WP_REST_Request $req ): WP_REST_Response {
+		$s = AIA_Updater::status( (bool) $req->get_param( 'fresh' ) );
+		$s['can_update'] = AIA_Updater::can_update();
+		return new WP_REST_Response( $s, 200 );
+	}
+
+	public static function update_now( WP_REST_Request $req ): WP_REST_Response {
+		$r = AIA_Updater::update_now();
+		return new WP_REST_Response( $r, $r['success'] ? 200 : 500 );
 	}
 
 	private static function me(): int { return (int) get_current_user_id(); }
@@ -114,21 +197,28 @@ class AIA_Rest_Train {
 	 * (Content-Type image/jpeg|png|webp).
 	 */
 	public static function upload_photo( WP_REST_Request $req ) {
-		$files = $req->get_file_params();
-		$file  = $files['photo'] ?? null;
-		if ( ! $file ) {
-			$ctype = $req->get_content_type();
-			$ct    = strtolower( (string) ( $ctype['value'] ?? '' ) );
-			$body = $req->get_body();
-			$ext  = [ 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp' ][ $ct ] ?? '';
-			if ( $ext === '' || $body === '' ) return new WP_Error( 'aiagent_upload', 'Send the photo as multipart field "photo" or as an image body.', [ 'status' => 400 ] );
-			require_once ABSPATH . 'wp-admin/includes/file.php'; // wp_tempnam() isn't loaded on REST requests
-			$tmp = wp_tempnam( 'aiagent-photo.' . $ext );
-			file_put_contents( $tmp, $body ); // phpcs:ignore
-			$file = [ 'name' => 'photo.' . $ext, 'type' => $ct, 'tmp_name' => $tmp, 'error' => 0, 'size' => strlen( $body ) ];
-		}
+		$file = self::request_file( $req );
+		if ( is_wp_error( $file ) ) return $file;
 		$r = AIA_Answers::set_photo( (int) $req['id'], $file, self::me() );
 		return is_wp_error( $r ) ? $r : new WP_REST_Response( AIA_Answers::app_row( $r ), 200 );
+	}
+
+	/**
+	 * A photo sent by the app: multipart field "photo", or the raw image as the body
+	 * (Content-Type image/jpeg|png|webp). @return array|WP_Error $_FILES-style array
+	 */
+	public static function request_file( WP_REST_Request $req ) {
+		$file = $req->get_file_params()['photo'] ?? null;
+		if ( $file ) return $file;
+		$ctype = $req->get_content_type();
+		$ct    = strtolower( (string) ( $ctype['value'] ?? '' ) );
+		$body  = $req->get_body();
+		$ext   = [ 'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp' ][ $ct ] ?? '';
+		if ( $ext === '' || $body === '' ) return new WP_Error( 'aiagent_upload', 'Send the photo as multipart field "photo" or as an image body.', [ 'status' => 400 ] );
+		require_once ABSPATH . 'wp-admin/includes/file.php'; // wp_tempnam() isn't loaded on REST requests
+		$tmp = wp_tempnam( 'aiagent-photo.' . $ext );
+		file_put_contents( $tmp, $body ); // phpcs:ignore
+		return [ 'name' => 'photo.' . $ext, 'type' => $ct, 'tmp_name' => $tmp, 'error' => 0, 'size' => strlen( $body ) ];
 	}
 
 	public static function delete_photo( WP_REST_Request $req ) {
@@ -227,7 +317,8 @@ class AIA_Rest_Train {
 		$text = AIA_Guard::clean_text( $req->get_param( 'text' ) );
 		if ( $text === '' ) return new WP_Error( 'aiagent_empty', 'Type a question to test.', [ 'status' => 400 ] );
 		$lang = AIA_Util::lang( $req->get_param( 'lang' ) );
-		$d    = AIA_Rest_Widget::decide( null, $text, (string) $req->get_param( 'intent' ), $lang );
+		$use_ai = $req->get_param( 'use_ai' ) === null ? true : filter_var( $req->get_param( 'use_ai' ), FILTER_VALIDATE_BOOLEAN );
+		$d    = AIA_Rest_Widget::decide( null, $text, (string) $req->get_param( 'intent' ), $lang, false, $use_ai );
 
 		$m = AIA_Answers::match( $text );
 		$candidates = [];
@@ -247,13 +338,16 @@ class AIA_Rest_Train {
 			'answer_id'  => (int) ( $d['answer_id'] ?? 0 ),
 			'candidates' => $candidates,
 			'thresholds' => [ 'send' => (int) AIA_Settings::get( 'match_high' ), 'suggest' => (int) AIA_Settings::get( 'match_low' ) ],
+			'ai'         => $d['debug']['ai'] ?? null,
 		], 200 );
 	}
 
 	// ── Settings ────────────────────────────────────────────────────────────
 
 	const APP_SETTINGS = [ 'enabled', 'brand_name', 'greeting_en', 'greeting_ar', 'offline_en', 'offline_ar', 'whatsapp_number',
-		'wait_minutes', 'notify_email', 'synonyms', 'match_high', 'match_low', 'hide_on_checkout' ];
+		'wait_minutes', 'notify_email', 'synonyms', 'match_high', 'match_low', 'hide_on_checkout',
+		'ai_enabled', 'ai_rules', 'ai_limit_chat', 'ai_limit_vision', 'ai_limit_embed', 'ai_visitor_day', 'ai_reserved_pct',
+		'ai_model_chat', 'ai_model_vision', 'ai_model_embed', 'case_match', 'photo_days' ];
 
 	public static function get_settings( WP_REST_Request $req ): WP_REST_Response {
 		$s   = AIA_Settings::all();
@@ -263,6 +357,7 @@ class AIA_Rest_Train {
 			'greeting_en' => AIA_I18n::t( 'greeting', 'en' ), 'greeting_ar' => AIA_I18n::t( 'greeting', 'ar' ),
 			'offline_en'  => AIA_I18n::t( 'offline_hint', 'en' ), 'offline_ar' => AIA_I18n::t( 'offline_hint', 'ar' ),
 		];
+		$out['ai']         = self::ai_status();
 		$out['can_edit']   = current_user_can( 'manage_options' );
 		$out['warranty']   = AIA_Warranty::available();
 		$out['push_ready'] = AIA_Availability::push_ready();
@@ -275,7 +370,14 @@ class AIA_Rest_Train {
 			if ( ! $req->has_param( $k ) ) continue;
 			$v = $req->get_param( $k );
 			switch ( $k ) {
-				case 'enabled': case 'hide_on_checkout': $set[ $k ] = filter_var( $v, FILTER_VALIDATE_BOOLEAN ) ? 1 : 0; break;
+				case 'enabled': case 'hide_on_checkout': case 'ai_enabled': $set[ $k ] = filter_var( $v, FILTER_VALIDATE_BOOLEAN ) ? 1 : 0; break;
+				case 'ai_limit_chat': case 'ai_limit_embed': $set[ $k ] = max( 0, min( 5000, (int) $v ) ); break;
+				case 'ai_limit_vision': case 'ai_visitor_day': $set[ $k ] = max( 0, min( 1000, (int) $v ) ); break;
+				case 'ai_reserved_pct': $set[ $k ] = max( 0, min( 90, (int) $v ) ); break;
+				case 'case_match':      $set[ $k ] = max( 40, min( 99, (int) $v ) ); break;
+				case 'photo_days':      $set[ $k ] = max( 1, min( 365, (int) $v ) ); break;
+				case 'ai_model_chat': case 'ai_model_vision': case 'ai_model_embed':
+					$set[ $k ] = preg_replace( '/[^A-Za-z0-9.\-_\/]/', '', (string) $v ) ?: AIA_Settings::defaults()[ $k ]; break;
 				case 'whatsapp_number': $set[ $k ] = AIA_Util::digits( (string) $v ); break;
 				case 'wait_minutes':    $set[ $k ] = max( 1, min( 60, (int) $v ) ); break;
 				case 'match_high':      $set[ $k ] = max( 20, min( 100, (int) $v ) ); break;
@@ -284,6 +386,12 @@ class AIA_Rest_Train {
 				case 'brand_name':      $set[ $k ] = sanitize_text_field( (string) $v ); break;
 				default:                $set[ $k ] = sanitize_textarea_field( (string) $v );
 			}
+		}
+		if ( $req->has_param( 'gemini_key' ) ) {
+			// Write-only: never returned. Empty string removes it.
+			$key = trim( sanitize_text_field( (string) $req->get_param( 'gemini_key' ) ) );
+			if ( $key === '' ) delete_option( 'aiagent_gemini_key' ); else update_option( 'aiagent_gemini_key', $key, false );
+			delete_option( 'aiagent_no_thinking_cfg' );
 		}
 		if ( isset( $set['match_high'], $set['match_low'] ) && $set['match_low'] > $set['match_high'] ) {
 			return new WP_Error( 'aiagent_bad_setting', '"Suggest" must be lower than "send".', [ 'status' => 400 ] );

@@ -31,6 +31,15 @@ class AIA_Rest_Widget {
 		register_rest_route( AIA_NS, '/widget/conversations/' . self::KEY . '/handoff', [
 			'methods' => 'POST', 'callback' => [ __CLASS__, 'handoff' ], 'permission_callback' => $public,
 		] );
+		register_rest_route( AIA_NS, '/widget/conversations/' . self::KEY . '/photo', [
+			'methods' => 'POST', 'callback' => [ __CLASS__, 'photo' ], 'permission_callback' => $public,
+		] );
+		register_rest_route( AIA_NS, '/widget/conversations/' . self::KEY . '/photos/(?P<pid>\d+)', [
+			'methods' => 'GET', 'callback' => [ __CLASS__, 'photo_file' ], 'permission_callback' => $public,
+		] );
+		register_rest_route( AIA_NS, '/widget/conversations/' . self::KEY . '/case-feedback', [
+			'methods' => 'POST', 'callback' => [ __CLASS__, 'case_feedback' ], 'permission_callback' => $public,
+		] );
 		register_rest_route( AIA_NS, '/widget/conversations/' . self::KEY . '/answer', [
 			'methods' => 'POST', 'callback' => [ __CLASS__, 'pick_answer' ], 'permission_callback' => $public,
 		] );
@@ -198,7 +207,7 @@ class AIA_Rest_Widget {
 	 *
 	 * @return array{text:string, payload:array, layer:string, unanswered:bool, answer_id?:int, debug:array}
 	 */
-	public static function decide( ?array $c, string $text, string $intent, string $lang ): array {
+	public static function decide( ?array $c, string $text, string $intent, string $lang, bool $live = true, bool $allow_ai = true ): array {
 		$norm  = AIA_Util::normalize( $text );
 		$debug = [];
 		$res   = function ( string $t, array $p, string $layer, bool $unanswered = false, array $extra = [] ) use ( &$debug ) {
@@ -233,11 +242,11 @@ class AIA_Rest_Widget {
 			}
 		}
 
-		$chips = [];
+		$chips = []; $close = [];
 		if ( $m && $m['best'] ) {
 			foreach ( $m['close'] as $cl ) {
 				$a = AIA_Answers::get( $cl['id'] );
-				if ( $a ) $chips[] = [ 'id' => (int) $a['id'], 'q' => AIA_Answers::title( $a, $lang ) ];
+				if ( $a ) { $chips[] = [ 'id' => (int) $a['id'], 'q' => AIA_Answers::title( $a, $lang ) ]; $close[] = $a; }
 			}
 		}
 
@@ -247,17 +256,36 @@ class AIA_Rest_Widget {
 		// A typed question that only matched products loosely is not really answered:
 		// close saved answers come first; otherwise say so (it lands in "To teach") and still show the products.
 		$loose = $intent !== 'search' && $r['relaxed'];
-		if ( $r['items'] && ! ( $loose && $chips ) ) {
+		if ( $r['items'] && ! $loose ) {
 			$p = [ 'type' => 'products', 'items' => $r['items'], 'shop_url' => $r['shop_url'] ];
 			if ( $chips ) $p['suggest'] = $chips;
-			if ( $loose ) return $res( AIA_I18n::t( 'fallback', $lang ), $p, 'fallback', true );
 			return $res( AIA_I18n::t( 'products_found', $lang ), $p, 'search' );
 		}
-		if ( $intent === 'search' ) {
+		if ( $intent === 'search' && ! $r['items'] ) {
 			return $res( AIA_I18n::t( 'products_none', $lang ), [ 'type' => 'shop', 'shop_url' => $r['shop_url'] ], 'search', true );
 		}
+
+		// Gemini, from our own data only (Phase 2). Off, out of quota or nothing to read → the steps below.
+		if ( $allow_ai && AIA_AI::enabled() ) {
+			$ai = AIA_AI::answer( $c, $text, $lang, $close, $loose ? $r['items'] : [], $live );
+			$debug['ai'] = $ai['debug'] + [ 'status' => $ai['status'] ];
+			if ( $ai['status'] === 'answered' ) {
+				return $res( $ai['text'], $ai['payload'], 'ai' );
+			}
+			if ( $ai['status'] === 'handoff' ) {
+				// The sources don't cover it: say so and offer the team (it also lands in "To teach").
+				if ( AIA_Availability::is_online() ) {
+					return $res( AIA_I18n::t( 'ai_no_info', $lang ) . ' ' . AIA_I18n::t( 'handoff_ask', $lang ), [ 'type' => 'form', 'form' => 'handoff' ], 'fallback', true );
+				}
+				return $res( AIA_I18n::t( 'ai_no_info', $lang ) . ' ' . AIA_Settings::text( 'offline', $lang, 'offline_hint' ), self::wa_payload( $c, $lang ), 'fallback', true );
+			}
+		}
+
 		if ( $chips ) {
 			return $res( AIA_I18n::t( 'did_you_mean', $lang ), [ 'type' => 'suggest', 'suggest' => $chips ], 'suggest' );
+		}
+		if ( $r['items'] ) {
+			return $res( AIA_I18n::t( 'fallback', $lang ), [ 'type' => 'products', 'items' => $r['items'], 'shop_url' => $r['shop_url'] ], 'fallback', true );
 		}
 		return $res( AIA_I18n::t( 'fallback', $lang ), [], 'fallback', true );
 	}
@@ -284,6 +312,88 @@ class AIA_Rest_Widget {
 		return new WP_REST_Response( self::bundle( AIA_Conversations::get( $id ), $after ), 200 );
 	}
 
+	// ── Photos (Phase 3) ────────────────────────────────────────────────────
+
+	/** Customer photo: stored privately, then compared with solved cases (or passed to the team). */
+	public static function photo( WP_REST_Request $req ) {
+		$c = AIA_Conversations::by_key( (string) $req['key'] );
+		if ( ! $c ) return self::err( 'aiagent_not_found', 'Conversation not found.', 404 );
+		if ( AIA_Guard::is_bot( $req ) ) return self::err( 'aiagent_rejected', 'Rejected.', 400 );
+		$lang  = self::sync_lang( $c, $req );
+		$after = (int) $req->get_param( 'after' );
+		$uuid  = self::uuid( $req );
+		if ( AIA_Conversations::uuid_exists( $uuid ) ) return new WP_REST_Response( self::bundle( $c, $after ), 200 );
+		$file = $req->get_file_params()['photo'] ?? null;
+		if ( ! $file || ! empty( $file['error'] ) || empty( $file['tmp_name'] ) ) return self::err( 'aiagent_upload', 'Upload failed.', 400 );
+		if ( ! AIA_Guard::hit( 'photos', (int) AIA_Settings::get( 'limit_photos_day' ), DAY_IN_SECONDS ) ) {
+			return self::err( 'aiagent_limit', AIA_I18n::t( 'limit_messages', $lang ), 429 );
+		}
+		$p = AIA_Photos::save_upload( (int) $c['id'], (string) $file['tmp_name'], filter_var( $req->get_param( 'consent' ), FILTER_VALIDATE_BOOLEAN ) );
+		if ( is_wp_error( $p ) ) return $p;
+
+		$id      = (int) $c['id'];
+		$caption = AIA_Guard::clean_text( $req->get_param( 'text' ), 500 );
+		if ( $c['status'] === 'closed' ) { AIA_Conversations::update( $id, [ 'status' => 'ai' ] ); $c['status'] = 'ai'; }
+		$mid = AIA_Conversations::add_message( $id, 'customer', $caption, [ 'type' => 'photo', 'photo_id' => (int) $p['id'] ], 'photo', 0, $uuid );
+		AIA_Photos::update( (int) $p['id'], [ 'message_id' => $mid ] );
+		AIA_Conversations::seen( $c );
+
+		if ( $c['status'] === 'handoff' ) {
+			AIA_Conversations::customer_said( $c, '📷 ' . ( $caption !== '' ? $caption : 'Photo' ) );
+			return new WP_REST_Response( self::bundle( AIA_Conversations::get( $id ), $after ), 200 );
+		}
+
+		$m = AIA_Cases::match_photo( AIA_Photos::get( (int) $p['id'] ), $c, $lang );
+		if ( $m['status'] === 'matched' ) {
+			$t = AIA_Cases::customer_text( $m['case'], $lang );
+			$text = AIA_I18n::t( 'case_match', $lang, $t['title'] ) . "\n\n" . AIA_I18n::t( 'case_steps', $lang ) . "\n" . $t['steps'];
+			AIA_Conversations::add_message( $id, 'ai', $text, [ 'type' => 'case', 'case_id' => (int) $m['case']['id'], 'ask_solved' => true ], 'case' );
+		} elseif ( $m['status'] === 'not_relevant' ) {
+			AIA_Conversations::add_message( $id, 'ai', AIA_I18n::t( 'photo_not_relevant', $lang ), [], 'photo' );
+		} else {
+			$why = $m['status'] === 'off' || $m['status'] === 'error' ? 'photo_off' : 'photo_no_match';
+			self::offer_team( $c, $lang, AIA_I18n::t( $why, $lang ), 'photo' );
+		}
+		return new WP_REST_Response( self::bundle( AIA_Conversations::get( $id ), $after ), 200 );
+	}
+
+	/** The customer's own photo, by conversation key. */
+	public static function photo_file( WP_REST_Request $req ) {
+		$c = AIA_Conversations::by_key( (string) $req['key'] );
+		$p = $c ? AIA_Photos::get( (int) $req['pid'] ) : null;
+		if ( ! $c || ! $p || (int) $p['conversation_id'] !== (int) $c['id'] ) return self::err( 'aiagent_not_found', 'Photo not found.', 404 );
+		AIA_Photos::send( $p );
+	}
+
+	/** "Did this solve it?" after a matched case. */
+	public static function case_feedback( WP_REST_Request $req ) {
+		$c = AIA_Conversations::by_key( (string) $req['key'] );
+		if ( ! $c ) return self::err( 'aiagent_not_found', 'Conversation not found.', 404 );
+		if ( AIA_Guard::is_bot( $req ) ) return self::err( 'aiagent_rejected', 'Rejected.', 400 );
+		$lang   = self::sync_lang( $c, $req );
+		$after  = (int) $req->get_param( 'after' );
+		$uuid   = self::uuid( $req );
+		if ( AIA_Conversations::uuid_exists( $uuid ) ) return new WP_REST_Response( self::bundle( $c, $after ), 200 );
+		$case   = AIA_Cases::get( (int) $req->get_param( 'case_id' ) );
+		if ( ! $case ) return self::err( 'aiagent_not_found', 'Case not found.', 404 );
+		$solved = filter_var( $req->get_param( 'solved' ), FILTER_VALIDATE_BOOLEAN );
+		AIA_Cases::feedback( (int) $case['id'], $solved );
+		$id = (int) $c['id'];
+		AIA_Conversations::add_message( $id, 'customer', AIA_I18n::t( $solved ? 'yes_solved' : 'no_still', $lang ), [], 'customer', 0, $uuid );
+		if ( $solved ) AIA_Conversations::add_message( $id, 'ai', AIA_I18n::t( 'case_thanks', $lang ), [], 'case' );
+		else self::offer_team( $c, $lang, AIA_I18n::t( 'ai_no_info', $lang ), 'case' );
+		return new WP_REST_Response( self::bundle( AIA_Conversations::get( $id ), $after ), 200 );
+	}
+
+	/** "Our team can help": the hand-off form when online, otherwise the WhatsApp button. */
+	private static function offer_team( array $c, string $lang, string $lead, string $layer ): void {
+		if ( AIA_Availability::is_online() ) {
+			AIA_Conversations::add_message( (int) $c['id'], 'ai', $lead . ' ' . AIA_I18n::t( 'handoff_ask', $lang ), [ 'type' => 'form', 'form' => 'handoff' ], $layer );
+		} else {
+			AIA_Conversations::add_message( (int) $c['id'], 'ai', $lead . ' ' . AIA_Settings::text( 'offline', $lang, 'offline_hint' ), self::wa_payload( $c, $lang ), $layer );
+		}
+	}
+
 	private static function whatsapp_offer( array $c, string $lang ): void {
 		$text = AIA_Settings::text( 'offline', $lang, 'offline_hint' );
 		AIA_Conversations::add_message( (int) $c['id'], 'ai', $text, self::wa_payload( $c, $lang ), 'handoff' );
@@ -299,6 +409,10 @@ class AIA_Rest_Widget {
 	/** Everything the widget needs after any call: conversation, new messages, availability. */
 	private static function bundle( array $c, int $after ): array {
 		$msgs = array_map( [ 'AIA_Conversations', 'public_message' ], AIA_Conversations::messages( (int) $c['id'], max( 0, $after ) ) );
+		foreach ( $msgs as &$mm ) {
+			if ( ( $mm['payload']['type'] ?? '' ) === 'photo' ) $mm['payload']['url'] = AIA_Photos::public_url( $c, (int) $mm['payload']['photo_id'] );
+		}
+		unset( $mm );
 		$lang = AIA_Util::lang( $c['lang'] );
 		$assigned = (int) $c['assigned_user_id'];
 		return [

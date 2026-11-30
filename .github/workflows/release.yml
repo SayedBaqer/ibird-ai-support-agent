@@ -1,0 +1,43 @@
+# Builds the plugin ZIP and publishes a GitHub release when a version tag is pushed.
+# WordPress sites running the plugin see the release as a normal plugin update.
+#
+#   1. Bump the version in ibird-ai-support-agent.php (header "Version:" and AIA_VERSION).
+#   2. Merge to main, then:  git tag v0.4.0 && git push origin v0.4.0
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the tag matches the plugin version
+        run: |
+          V=$(sed -nE "s/.*define\( 'AIA_VERSION', '([0-9.]+)' \);.*/\1/p" ibird-ai-support-agent.php)
+          H=$(sed -nE 's/^ \* Version:[[:space:]]+([0-9.]+).*/\1/p' ibird-ai-support-agent.php)
+          echo "AIA_VERSION=$V header=$H tag=$GITHUB_REF_NAME"
+          [ "v$V" = "$GITHUB_REF_NAME" ] && [ "$V" = "$H" ] || { echo "::error::Tag $GITHUB_REF_NAME must equal v + AIA_VERSION ($V) and the header Version ($H)"; exit 1; }
+
+      - name: Lint PHP
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: Build ZIP
+        run: |
+          mkdir -p build/ibird-ai-support-agent
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'docs' --exclude 'build' ./ build/ibird-ai-support-agent/
+          cd build && zip -qr ibird-ai-support-agent.zip ibird-ai-support-agent
+          unzip -l ibird-ai-support-agent.zip | tail -1
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/ibird-ai-support-agent.zip \
+            --title "iBird AI Support Agent $GITHUB_REF_NAME" --generate-notes

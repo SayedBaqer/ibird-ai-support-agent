@@ -146,6 +146,9 @@
 		if (c.whatsapp_url) acts.appendChild(h('a', { 'class': 'button', href: c.whatsapp_url, target: '_blank', rel: 'noopener', text: 'Continue on WhatsApp' }));
 		if (c.assigned_user_id && (c.assigned_user_id === C.me || C.isAdmin)) acts.appendChild(h('button', { 'class': 'button', type: 'button', text: 'Release', on: { click: function () { act('release'); } } }));
 		if (c.status !== 'closed') acts.appendChild(h('button', { 'class': 'button', type: 'button', text: 'Close chat', on: { click: function () { if (confirm('Close this chat?')) act('close'); } } }));
+		acts.appendChild(h('button', { 'class': 'button', type: 'button', text: 'Save as case', on: { click: function () {
+			api('POST', 'app/conversations/' + c.id + '/save-case', {}).then(function (k) { location.href = 'admin.php?page=aiagent-cases&case=' + k.id; }).catch(function (e) { flash(e.message); });
+		} } }));
 		head.appendChild(acts);
 	}
 
@@ -156,7 +159,8 @@
 			var who = m.from === 'staff' ? (m.staff_name || 'Staff') : (m.from === 'customer' ? 'Customer' : (m.from === 'ai' ? 'Assistant' : ''));
 			box.appendChild(h('div', { 'class': 'aia-m ' + m.from }, [
 				who ? h('span', { 'class': 'aia-m-who', text: who + ' · ' + when(m.at) }) : h('span', { 'class': 'aia-m-who', text: when(m.at) }),
-				h('div', { 'class': 'aia-m-text', text: m.text }),
+				m.photo_url ? h('a', { href: m.photo_url + (m.photo_url.indexOf('?') < 0 ? '?' : '&') + '_wpnonce=' + C.nonce, target: '_blank', rel: 'noopener' }, [h('img', { 'class': 'aia-m-photo', src: m.photo_url + (m.photo_url.indexOf('?') < 0 ? '?' : '&') + '_wpnonce=' + C.nonce, alt: '' })]) : null,
+				m.text ? h('div', { 'class': 'aia-m-text', text: m.text }) : null,
 				m.summary ? h('div', { 'class': 'aia-muted', text: m.summary }) : null
 			]));
 		});

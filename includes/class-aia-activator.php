@@ -88,6 +88,109 @@ class AIA_Activator {
 			KEY idx_status (status, updated_at)
 		) $charset;" );
 
+		dbDelta( "CREATE TABLE {$p}aiagent_knowledge (
+			id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			source       VARCHAR(10)     NOT NULL DEFAULT 'post',
+			ref_id       BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			chunk_no     SMALLINT        NOT NULL DEFAULT 0,
+			type         VARCHAR(20)     NOT NULL DEFAULT '',
+			product_id   BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			lang         VARCHAR(5)      NOT NULL DEFAULT 'en',
+			title        VARCHAR(255)    NOT NULL DEFAULT '',
+			url          VARCHAR(255)    NOT NULL DEFAULT '',
+			body         TEXT,
+			norm         TEXT,
+			content_hash CHAR(32)        NOT NULL DEFAULT '',
+			updated_at   DATETIME        NOT NULL,
+			PRIMARY KEY  (id),
+			KEY idx_ref (source, ref_id),
+			FULLTEXT KEY ft_norm (norm)
+		) $charset;" );
+
+		dbDelta( "CREATE TABLE {$p}aiagent_notes (
+			id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			status     VARCHAR(10)     NOT NULL DEFAULT 'live',
+			title      VARCHAR(191)    NOT NULL DEFAULT '',
+			body_en    MEDIUMTEXT,
+			body_ar    MEDIUMTEXT,
+			link_url   VARCHAR(255)    NOT NULL DEFAULT '',
+			product_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			updated_by BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			created_at DATETIME        NOT NULL,
+			updated_at DATETIME        NOT NULL,
+			PRIMARY KEY  (id)
+		) $charset;" );
+
+		// Phase 3: photo Case Library.
+		dbDelta( "CREATE TABLE {$p}aiagent_cases (
+			id                     BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			status                 VARCHAR(10)     NOT NULL DEFAULT 'draft',
+			title_en               VARCHAR(255)    NOT NULL DEFAULT '',
+			title_ar               VARCHAR(255)    NOT NULL DEFAULT '',
+			symptom_en             TEXT,
+			symptom_ar             TEXT,
+			cause_en               TEXT,
+			cause_ar               TEXT,
+			fix_steps_en           TEXT,
+			fix_steps_ar           TEXT,
+			models                 VARCHAR(255)    NOT NULL DEFAULT '',
+			warranty_impact        TEXT,
+			escalate_when          TEXT,
+			analysis               LONGTEXT,
+			text_embedding         MEDIUMTEXT,
+			uses                   INT UNSIGNED    NOT NULL DEFAULT 0,
+			solved_count           INT UNSIGNED    NOT NULL DEFAULT 0,
+			unsolved_count         INT UNSIGNED    NOT NULL DEFAULT 0,
+			source_conversation_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			created_by             BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			updated_by             BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			created_at             DATETIME        NOT NULL,
+			updated_at             DATETIME        NOT NULL,
+			PRIMARY KEY  (id),
+			KEY idx_status (status, updated_at)
+		) $charset;" );
+
+		dbDelta( "CREATE TABLE {$p}aiagent_case_media (
+			id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			case_id       BIGINT UNSIGNED NOT NULL,
+			attachment_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			role          VARCHAR(10)     NOT NULL DEFAULT 'symptom',
+			embedding     MEDIUMTEXT,
+			file_hash     CHAR(32)        NOT NULL DEFAULT '',
+			created_at    DATETIME        NOT NULL,
+			PRIMARY KEY  (id),
+			KEY idx_case (case_id)
+		) $charset;" );
+
+		dbDelta( "CREATE TABLE {$p}aiagent_case_notes (
+			id             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			case_id        BIGINT UNSIGNED NOT NULL,
+			author_user_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			kind           VARCHAR(10)     NOT NULL DEFAULT 'note',
+			text           MEDIUMTEXT,
+			created_at     DATETIME        NOT NULL,
+			PRIMARY KEY  (id),
+			KEY idx_case (case_id, id)
+		) $charset;" );
+
+		dbDelta( "CREATE TABLE {$p}aiagent_photos (
+			id              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+			conversation_id BIGINT UNSIGNED NOT NULL,
+			message_id      BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			file            VARCHAR(191)    NOT NULL DEFAULT '',
+			mime            VARCHAR(30)     NOT NULL DEFAULT 'image/jpeg',
+			file_hash       CHAR(32)        NOT NULL DEFAULT '',
+			consent         TINYINT(1)      NOT NULL DEFAULT 0,
+			case_id         BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			embedding       MEDIUMTEXT,
+			created_at      DATETIME        NOT NULL,
+			PRIMARY KEY  (id),
+			KEY idx_conv (conversation_id),
+			KEY idx_created (created_at)
+		) $charset;" );
+
+		AIA_Photos::ensure_dir();
+
 		if ( get_option( AIA_Settings::OPTION ) === false ) {
 			add_option( AIA_Settings::OPTION, AIA_Settings::defaults(), '', 'no' );
 		}
@@ -100,6 +203,11 @@ class AIA_Activator {
 
 		if ( ! wp_next_scheduled( 'aiagent_daily_cleanup' ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'aiagent_daily_cleanup' );
+		}
+
+		// First install (or upgrade to the knowledge index): build it in the background.
+		if ( ! (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aiagent_knowledge" ) && ! wp_next_scheduled( 'aiagent_reindex_start' ) ) {
+			wp_schedule_single_event( time() + 30, 'aiagent_reindex_start' );
 		}
 
 		update_option( 'aiagent_db_version', AIA_VERSION );

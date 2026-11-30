@@ -14,6 +14,7 @@ class AIA_Conversations {
 
 	public static function init(): void {
 		add_action( 'aiagent_daily_cleanup', [ __CLASS__, 'cleanup' ] );
+		add_action( 'aiagent_daily_cleanup', [ 'AIA_Photos', 'cleanup' ], 20 );
 	}
 
 	private static function t(): string { global $wpdb; return $wpdb->prefix . 'aiagent_conversations'; }
@@ -145,6 +146,8 @@ class AIA_Conversations {
 			'text'       => (string) $m['text'],
 			'summary'    => self::payload_summary( $payload ),
 			'layer'      => (string) $m['layer'],
+			'photo_url'  => ( $payload['type'] ?? '' ) === 'photo' ? AIA_Photos::staff_url( (int) $payload['photo_id'] ) : null,
+			'case_id'    => ( $payload['type'] ?? '' ) === 'case' ? (int) $payload['case_id'] : null,
 			'at'         => AIA_Util::iso_db( $m['created_at'] ),
 		];
 	}
@@ -157,6 +160,9 @@ class AIA_Conversations {
 			return $names ? 'Products shown: ' . implode( ', ', $names ) : 'No products found';
 		}
 		if ( ( $p['type'] ?? '' ) === 'whatsapp' ) return 'WhatsApp button shown';
+		if ( ( $p['type'] ?? '' ) === 'photo' ) return 'Photo';
+		if ( ( $p['type'] ?? '' ) === 'case' ) { $c = AIA_Cases::get( (int) $p['case_id'] ); return 'Matched case #' . (int) $p['case_id'] . ( $c ? ': ' . ( $c['title_en'] ?: $c['title_ar'] ) : '' ); }
+		if ( ( $p['type'] ?? '' ) === 'ai' ) return 'Gemini answer' . ( isset( $p['confidence'] ) && $p['confidence'] !== null ? ' (confidence ' . round( 100 * (float) $p['confidence'] ) . '%)' : '' );
 		return '';
 	}
 

@@ -72,6 +72,10 @@
 			'.card .ca{display:flex;gap:6px;margin-top:2px;flex-wrap:wrap}' +
 			'.lnk{display:inline-block;text-decoration:none;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600;border:1px solid ' + c + ';color:' + c + ';background:#fff;cursor:pointer}' +
 			'.lnk.fill{background:' + c + ';color:#fff}' +
+			'.pb{border:1px solid #cfd3d8;background:#fff;border-radius:10px;height:40px;width:40px;font-size:18px;cursor:pointer;flex:none}' +
+			'.pv{align-self:flex-end;max-width:85%;display:flex;flex-direction:column;gap:6px;background:#fff;border:1px solid #e6e8eb;border-radius:12px;padding:8px}' +
+			'.pv img{max-width:100%;max-height:220px;border-radius:8px;object-fit:cover}.pv label{font-size:12px;display:flex;gap:6px;align-items:flex-start}' +
+			'.src{font-size:11px;opacity:.75;margin-top:6px}.src a{color:inherit}' +
 			'.ph{display:block;max-width:100%;max-height:220px;border-radius:10px;margin-top:8px;object-fit:cover}' +
 			'.chips{display:flex;flex-wrap:wrap;gap:6px;align-self:stretch}.chips .sys{width:100%;text-align:start;padding:0}' +
 			'.wa{display:flex;width:max-content;max-width:100%;align-items:center;gap:6px;background:#25d366;color:#fff;border:0;text-decoration:none;border-radius:10px;padding:8px 12px;font-weight:600;font-size:13px;margin-top:6px}' +
@@ -116,11 +120,13 @@
 		el.err.style.display = 'none';
 		el.input = h('textarea', { rows: '1', on: { keydown: onKey, input: autoGrow } });
 		el.send = h('button', { 'class': 'snd', type: 'button', on: { click: sendText } });
+		el.file = h('input', { type: 'file', accept: 'image/*', 'class': 'hp', tabindex: '-1', on: { change: onPhotoChosen } });
+		el.photo = h('button', { 'class': 'pb', type: 'button', on: { click: function () { el.file.value = ''; el.file.click(); } } }, ['📷']);
 		el.panel.appendChild(el.body);
 		el.panel.appendChild(el.banner);
 		el.panel.appendChild(el.quick);
 		el.panel.appendChild(el.err);
-		el.panel.appendChild(h('div', { 'class': 'ft' }, [el.input, el.send]));
+		el.panel.appendChild(h('div', { 'class': 'ft' }, [el.photo, el.file, el.input, el.send]));
 		root.appendChild(el.panel);
 		document.addEventListener('visibilitychange', function () { if (!document.hidden) schedule(0); });
 		el.panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') toggle(false); });
@@ -135,6 +141,8 @@
 		el.lang.setAttribute('aria-label', S.lang === 'ar' ? 'English' : 'العربية');
 		el.close.setAttribute('aria-label', t('close'));
 		el.send.textContent = t('send');
+		el.photo.setAttribute('aria-label', t('send_photo'));
+		el.photo.setAttribute('title', t('send_photo'));
 		el.input.placeholder = S.mode === 'search' ? t('placeholder_search') : t('placeholder');
 		renderQuick();
 		renderStatus();
@@ -186,6 +194,25 @@
 		else if (p.type === 'shop' && p.shop_url) b.appendChild(h('div', {}, [h('a', { 'class': 'lnk', href: p.shop_url, target: '_top', text: t('browse_all') })]));
 		else if (p.type === 'whatsapp') b.appendChild(waButton(p.url));
 		else if (p.type === 'form' && m.id === lastAiId()) frag.appendChild(formNode(p.form));
+		else if (p.type === 'photo' && p.url) {
+			b.insertBefore(h('img', { 'class': 'ph', src: p.url, alt: '', loading: 'lazy' }), b.firstChild);
+		}
+		else if (p.type === 'case' && p.ask_solved && m.id === lastAiId()) {
+			frag.appendChild(h('div', { 'class': 'chips' }, [
+				h('span', { 'class': 'sys', text: t('case_solved_q') }),
+				h('button', { 'class': 'q', type: 'button', text: '✅ ' + t('yes_solved'), on: { click: function (e) { caseFeedback(p.case_id, true, e.target); } } }),
+				h('button', { 'class': 'q', type: 'button', text: '✖ ' + t('no_still'), on: { click: function (e) { caseFeedback(p.case_id, false, e.target); } } })
+			]));
+		}
+		else if (p.type === 'ai') {
+			if (p.photo) b.appendChild(h('a', { href: p.photo, target: '_blank', rel: 'noopener' }, [h('img', { 'class': 'ph', src: p.photo, alt: '', loading: 'lazy' })]));
+			if (p.sources && p.sources.length) {
+				var src = h('div', { 'class': 'src' }, [t('sources') + ': ']);
+				p.sources.forEach(function (s, i) { if (i) src.appendChild(document.createTextNode(' · ')); src.appendChild(h('a', { href: s.url, target: '_top', text: s.title })); });
+				b.appendChild(src);
+			}
+			if (p.items) frag.appendChild(renderCards({ items: p.items }));
+		}
 		else if (p.type === 'answer') {
 			if (p.photo) b.appendChild(h('a', { href: p.photo, target: '_blank', rel: 'noopener' }, [h('img', { 'class': 'ph', src: p.photo, alt: '', loading: 'lazy' })]));
 			if (p.link) b.appendChild(h('div', {}, [h('a', { 'class': 'lnk', href: p.link, target: '_top', text: t('open_link') })]));
@@ -323,6 +350,62 @@
 		ensureConv().then(function () {
 			return api('POST', 'widget/conversations/' + S.key + '/handoff', { after: S.lastId, name: '', mobile: '' });
 		}).then(apply).catch(function (e) { showError(e.message); });
+	}
+
+	// ── Photos ───────────────────────────────────────────────────────────────
+	/** Resize in the browser (longest side 1280 px, JPEG): smaller uploads, and drops EXIF/GPS. */
+	function shrink(file) {
+		return new Promise(function (resolve, reject) {
+			var img = new Image(), url = URL.createObjectURL(file);
+			img.onload = function () {
+				var max = 1280, w = img.naturalWidth, hh = img.naturalHeight, k = Math.min(1, max / Math.max(w, hh));
+				var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(hh * k);
+				c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+				URL.revokeObjectURL(url);
+				c.toBlob(function (b) { b ? resolve(b) : reject(new Error(t('photo_too_big'))); }, 'image/jpeg', 0.82);
+			};
+			img.onerror = function () { URL.revokeObjectURL(url); reject(new Error(t('photo_too_big'))); };
+			img.src = url;
+		});
+	}
+
+	function onPhotoChosen() {
+		var f = el.file.files && el.file.files[0];
+		if (!f) return;
+		showError('');
+		shrink(f).then(function (blob) {
+			var prev = URL.createObjectURL(blob);
+			var consent = h('input', { type: 'checkbox' });
+			var go = h('button', { 'class': 'lnk fill', type: 'button', text: t('send') });
+			var cancel = h('button', { 'class': 'lnk', type: 'button', text: t('cancel') });
+			var node = h('div', { 'class': 'pv' }, [h('img', { src: prev, alt: '' }), h('label', {}, [consent, t('photo_consent')]), h('div', { 'class': 'row', style: 'display:flex;gap:8px' }, [go, cancel])]);
+			var drop = function () { node.remove(); S.local = S.local.filter(function (n) { return n !== node; }); };
+			cancel.addEventListener('click', drop);
+			go.addEventListener('click', function () {
+				go.disabled = true;
+				var fd = new FormData();
+				fd.append('photo', blob, 'photo.jpg');
+				fd.append('consent', consent.checked ? '1' : '0');
+				fd.append('text', el.input.value.trim());
+				fd.append('lang', S.lang); fd.append('after', String(S.lastId)); fd.append('client_uuid', uuid()); fd.append('hp', '');
+				el.input.value = '';
+				ensureConv().then(function () {
+					return fetch(cfg.rest + 'widget/conversations/' + S.key + '/photo', { method: 'POST', body: fd, credentials: 'omit' }).then(function (r) {
+						return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error((j && j.message) || t('error_network')); return j; });
+					});
+				}).then(function (res) { drop(); apply(res); }).catch(function (e) { go.disabled = false; showError(e.message); });
+			});
+			if (S.mode !== 'text') { S.mode = 'text'; el.input.placeholder = t('placeholder'); }
+			S.local.push(h('div', { 'class': 'm ai', text: t('photo_prompt') }));
+			S.local.push(node);
+			renderAll();
+		}).catch(function (e) { showError(e.message); });
+	}
+
+	function caseFeedback(caseId, solved, btn) {
+		btn.disabled = true;
+		api('POST', 'widget/conversations/' + S.key + '/case-feedback', { case_id: caseId, solved: solved, client_uuid: uuid(), after: S.lastId })
+			.then(apply).catch(function (e) { btn.disabled = false; showError(e.message); });
 	}
 
 	// ── Sending ──────────────────────────────────────────────────────────────

@@ -32,3 +32,4 @@
 .aia-m-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .aia-compose{display:flex;gap:8px;padding:10px;border-top:1px solid #dcdcde;align-items:flex-end}
 .aia-compose textarea{flex:1}
+.aia-m-photo{display:block;max-width:240px;max-height:200px;border-radius:8px;margin:4px 0;object-fit:cover}
