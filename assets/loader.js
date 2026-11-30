@@ -6,7 +6,8 @@
 
 	function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
 
-	var lang = store('aia_lang') || ((document.documentElement.lang || '').toLowerCase().indexOf('ar') === 0 ? 'ar' : cfg.siteLang);
+	var page = (document.documentElement.lang || '').toLowerCase().indexOf('ar') === 0 ? 'ar' : (document.documentElement.lang ? 'en' : cfg.siteLang);
+	var lang = store('aia_page_lang') === page ? (store('aia_lang') || page) : page;
 	var host = document.createElement('div');
 	host.id = 'aia-host';
 	document.body.appendChild(host);

@@ -24,6 +24,7 @@ class AIA_Activator {
 			customer_mobile     VARCHAR(30)     NOT NULL DEFAULT '',
 			verified_model      VARCHAR(191)    NOT NULL DEFAULT '',
 			verified_product_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+			page_product_id     BIGINT UNSIGNED NOT NULL DEFAULT 0,
 			topic               VARCHAR(191)    NOT NULL DEFAULT '',
 			lang                VARCHAR(5)      NOT NULL DEFAULT 'en',
 			page_url            VARCHAR(255)    NOT NULL DEFAULT '',

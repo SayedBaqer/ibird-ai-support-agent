@@ -93,6 +93,7 @@ class AIA_Rest_Widget {
 			AIA_Conversations::update( (int) $c['id'], [ 'status' => 'ai' ] );
 			$c['status'] = 'ai';
 		}
+		self::sync_page_product( $c, $req );
 		$mid = AIA_Conversations::add_message( (int) $c['id'], 'customer', $text, [], 'customer', 0, $uuid );
 		if ( (string) $c['topic'] === '' ) {
 			AIA_Conversations::update( (int) $c['id'], [ 'topic' => AIA_Util::cut( $text, 120 ) ], false );
@@ -207,9 +208,10 @@ class AIA_Rest_Widget {
 	 *
 	 * @return array{text:string, payload:array, layer:string, unanswered:bool, answer_id?:int, debug:array}
 	 */
-	public static function decide( ?array $c, string $text, string $intent, string $lang, bool $live = true, bool $allow_ai = true ): array {
+	public static function decide( ?array $c, string $text, string $intent, string $lang, bool $live = true, bool $allow_ai = true, int $page_product = 0 ): array {
 		$norm  = AIA_Util::normalize( $text );
 		$debug = [];
+		$pid   = $page_product ?: (int) ( $c['page_product_id'] ?? 0 );
 		$res   = function ( string $t, array $p, string $layer, bool $unanswered = false, array $extra = [] ) use ( &$debug ) {
 			return array_merge( [ 'text' => $t, 'payload' => $p, 'layer' => $layer, 'unanswered' => $unanswered, 'debug' => $debug ], $extra );
 		};
@@ -242,6 +244,16 @@ class AIA_Rest_Widget {
 			}
 		}
 
+		// On a product page, "how much is it?" / "is it in stock?" are about that product.
+		if ( $pid && $intent !== 'search' && self::about_page_product( $norm, $pid ) ) {
+			$card = AIA_Products::card( $pid );
+			if ( $card && preg_match( self::PRICE_STOCK, $norm ) ) {
+				$debug['page_product'] = $pid;
+				$text_out = AIA_I18n::t( 'product_facts', $lang, $card['name'], $card['price'] !== '' ? $card['price'] : '—', AIA_I18n::t( $card['in_stock'] ? 'in_stock' : 'out_of_stock', $lang ) );
+				return $res( $text_out, [ 'type' => 'products', 'items' => [ $card ] ], 'product' );
+			}
+		}
+
 		$chips = []; $close = [];
 		if ( $m && $m['best'] ) {
 			foreach ( $m['close'] as $cl ) {
@@ -267,7 +279,7 @@ class AIA_Rest_Widget {
 
 		// Gemini, from our own data only (Phase 2). Off, out of quota or nothing to read → the steps below.
 		if ( $allow_ai && AIA_AI::enabled() ) {
-			$ai = AIA_AI::answer( $c, $text, $lang, $close, $loose ? $r['items'] : [], $live );
+			$ai = AIA_AI::answer( $c, $text, $lang, $close, $loose ? $r['items'] : [], $live, $pid );
 			$debug['ai'] = $ai['debug'] + [ 'status' => $ai['status'] ];
 			if ( $ai['status'] === 'answered' ) {
 				return $res( $ai['text'], $ai['payload'], 'ai' );
@@ -288,6 +300,32 @@ class AIA_Rest_Widget {
 			return $res( AIA_I18n::t( 'fallback', $lang ), [ 'type' => 'products', 'items' => $r['items'], 'shop_url' => $r['shop_url'] ], 'fallback', true );
 		}
 		return $res( AIA_I18n::t( 'fallback', $lang ), [], 'fallback', true );
+	}
+
+	const PRICE_STOCK = '/\\b(?:price|cost|how much|in stock|stock|available|availability)\\b|سعر|بكم|كم سعر|قيمه|متوفر|متاح|موجود|توفر/u';
+
+	/**
+	 * True when a question on a product page is about that product: it doesn't name another
+	 * product (no strict search hit for something else) or it names this one.
+	 */
+	private static function about_page_product( string $norm, int $pid ): bool {
+		$q = AIA_Answers::tokens( $norm );
+		$model = array_filter( AIA_Answers::tokens( (string) get_the_title( $pid ) ), function ( $t ) { return (bool) preg_match( '/\d/', $t ); } );
+		if ( $model && array_intersect( $q, $model ) ) return true;      // names this model ("iB-48")
+		$p = AIA_Products::parse( $norm );
+		if ( $p['category'] !== '' || $p['min'] !== null || $p['max'] !== null ) return false; // a search ("incubators under 60")
+		return count( array_filter( explode( ' ', $p['term'] ) ) ) <= 3;  // short: "how much is it?", "متوفر؟"
+	}
+
+	/** Remembers which product page the customer is on (sent by the widget as product_id). */
+	private static function sync_page_product( array &$c, WP_REST_Request $req ): void {
+		if ( $req->get_param( 'product_id' ) === null ) return;
+		$pid = absint( $req->get_param( 'product_id' ) );
+		if ( $pid && ( ! function_exists( 'wc_get_product' ) || ! ( $p = wc_get_product( $pid ) ) || $p->get_status() !== 'publish' ) ) $pid = 0;
+		if ( $pid !== (int) ( $c['page_product_id'] ?? 0 ) ) {
+			AIA_Conversations::update( (int) $c['id'], [ 'page_product_id' => $pid ], false );
+			$c['page_product_id'] = $pid;
+		}
 	}
 
 	/** A tapped "Did you mean" chip: the question as the customer's message, then the saved answer. */
@@ -343,7 +381,10 @@ class AIA_Rest_Widget {
 			return new WP_REST_Response( self::bundle( AIA_Conversations::get( $id ), $after ), 200 );
 		}
 
-		$m = AIA_Cases::match_photo( AIA_Photos::get( (int) $p['id'] ), $c, $lang );
+		self::sync_page_product( $c, $req );
+		$ctx = $c;
+		if ( (string) $ctx['verified_model'] === '' && (int) ( $ctx['page_product_id'] ?? 0 ) ) $ctx['verified_model'] = (string) get_the_title( (int) $ctx['page_product_id'] );
+		$m = AIA_Cases::match_photo( AIA_Photos::get( (int) $p['id'] ), $ctx, $lang );
 		if ( $m['status'] === 'matched' ) {
 			$t = AIA_Cases::customer_text( $m['case'], $lang );
 			$text = AIA_I18n::t( 'case_match', $lang, $t['title'] ) . "\n\n" . AIA_I18n::t( 'case_steps', $lang ) . "\n" . $t['steps'];

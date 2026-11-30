@@ -226,6 +226,15 @@ class AIA_Knowledge {
 		return array_values( array_filter( array_slice( $scored, 0, $limit ), function ( $r ) use ( $min ) { return $r['score'] >= $min; } ) );
 	}
 
+	/** The first chunks indexed for a product (its description), plus notes linked to it. */
+	public static function for_product( int $product_id, int $limit = 2 ): array {
+		global $wpdb;
+		return (array) $wpdb->get_results( $wpdb->prepare(
+			'SELECT id, type, source, ref_id, product_id, lang, title, url, body FROM ' . self::t() . ' WHERE product_id = %d ORDER BY source = %s DESC, chunk_no ASC LIMIT %d',
+			$product_id, 'post', $limit
+		), ARRAY_A );
+	}
+
 	// ── Knowledge notes (taught from the app / wp-admin) ────────────────────
 
 	public static function get_note( int $id ): ?array {

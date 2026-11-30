@@ -21,7 +21,7 @@ class AIA_I18n {
 			'online', 'offline', 'back_at', 'whatsapp', 'keep_waiting', 'busy', 'name', 'mobile', 'serial_or_number',
 			'order_number', 'check', 'submit', 'cancel', 'view', 'add_to_cart', 'choose_options', 'in_stock', 'out_of_stock',
 			'close', 'error_network', 'open_chat', 'browse_all', 'you', 'team', 'assistant', 'offline_hint', 'required',
-			'new_chat', 'did_you_mean', 'open_link', 'sources', 'photo_prompt', 'photo_consent', 'photo_received', 'case_solved_q', 'yes_solved', 'no_still', 'send_photo', 'photo_too_big', 'ask_search', 'ask_warranty', 'ask_order', 'handoff_ask', 'greeting' ];
+			'new_chat', 'viewing', 'did_you_mean', 'open_link', 'sources', 'photo_prompt', 'photo_consent', 'photo_received', 'case_solved_q', 'yes_solved', 'no_still', 'send_photo', 'photo_too_big', 'ask_search', 'ask_warranty', 'ask_order', 'handoff_ask', 'greeting' ];
 		$out = [];
 		foreach ( [ 'en', 'ar' ] as $l ) {
 			foreach ( $keys as $k ) $out[ $l ][ $k ] = self::t( $k, $l );
@@ -93,6 +93,8 @@ class AIA_I18n {
 				'order_items'        => 'Items: %s',
 				'fallback'           => 'I can’t answer that yet. Try the buttons below, or talk to our team.',
 				'did_you_mean'       => 'Did you mean:',
+				'viewing'            => 'You’re viewing %s. Ask me anything about it.',
+				'product_facts'      => '%1$s: %2$s · %3$s.',
 				'ai_no_info'         => 'I don’t have that information yet.',
 				'sources'            => 'Source',
 				'photo_prompt'       => 'Send a photo of the problem and I’ll compare it with cases our team has solved.',
@@ -185,6 +187,8 @@ class AIA_I18n {
 				'order_items'        => 'المنتجات: %s',
 				'fallback'           => 'لا أستطيع الإجابة على هذا بعد. جرّب الأزرار أدناه أو تحدث مع فريقنا.',
 				'did_you_mean'       => 'هل تقصد:',
+				'viewing'            => 'أنت تتصفح %s. اسألني أي شيء عنه.',
+				'product_facts'      => '%1$s: %2$s · %3$s.',
 				'ai_no_info'         => 'لا تتوفر لدي هذه المعلومة بعد.',
 				'sources'            => 'المصدر',
 				'photo_prompt'       => 'أرسل صورة للمشكلة وسأقارنها بحالات حلّها فريقنا.',

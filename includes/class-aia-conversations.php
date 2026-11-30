@@ -320,6 +320,7 @@ class AIA_Conversations {
 			'topic'            => (string) $r['topic'],
 			'handoff_at'       => AIA_Util::iso_db( $r['handoff_at'] ),
 			'page_url'         => (string) $r['page_url'],
+			'page_product'     => (int) ( $r['page_product_id'] ?? 0 ) ? html_entity_decode( (string) get_the_title( (int) $r['page_product_id'] ), ENT_QUOTES, 'UTF-8' ) : '',
 			'updated_at'       => AIA_Util::iso_db( $r['updated_at'] ),
 		];
 	}

@@ -24,7 +24,7 @@
 	function api(method, path, body) {
 		var url = cfg.rest + path;
 		var opt = { method: method, headers: { 'Accept': 'application/json' }, credentials: 'omit', cache: 'no-store' };
-		if (body) { opt.headers['Content-Type'] = 'application/json'; if (body.hp === undefined) body.hp = ''; body.lang = S.lang; opt.body = JSON.stringify(body); }
+		if (body) { opt.headers['Content-Type'] = 'application/json'; if (body.hp === undefined) body.hp = ''; body.lang = S.lang; body.product_id = cfg.product ? cfg.product.id : 0; opt.body = JSON.stringify(body); }
 		return fetch(url, opt).then(function (r) {
 			return r.json().catch(function () { return {}; }).then(function (j) {
 				if (!r.ok) { var e = new Error(j && j.message ? j.message : t('error_network')); e.status = r.status; throw e; }
@@ -176,7 +176,7 @@
 
 	function renderAll() {
 		el.body.innerHTML = '';
-		el.body.appendChild(h('div', { 'class': 'm ai', text: t('greeting') }));
+		el.body.appendChild(h('div', { 'class': 'm ai', text: t('greeting') + (cfg.product ? '\n' + t('viewing').replace('%s', cfg.product.name) : '') }));
 		S.messages.forEach(function (m) { el.body.appendChild(renderMsg(m)); });
 		S.local.forEach(function (n) { el.body.appendChild(n); });
 		scrollEnd();
@@ -387,7 +387,7 @@
 				fd.append('photo', blob, 'photo.jpg');
 				fd.append('consent', consent.checked ? '1' : '0');
 				fd.append('text', el.input.value.trim());
-				fd.append('lang', S.lang); fd.append('after', String(S.lastId)); fd.append('client_uuid', uuid()); fd.append('hp', '');
+				fd.append('lang', S.lang); fd.append('product_id', cfg.product ? String(cfg.product.id) : '0'); fd.append('after', String(S.lastId)); fd.append('client_uuid', uuid()); fd.append('hp', '');
 				el.input.value = '';
 				ensureConv().then(function () {
 					return fetch(cfg.rest + 'widget/conversations/' + S.key + '/photo', { method: 'POST', body: fd, credentials: 'omit' }).then(function (r) {
@@ -516,12 +516,19 @@
 		schedule();
 	}
 
+	/** The page's language wins when it changed since the last page (site switched EN ↔ AR); otherwise the customer's choice. */
+	function pageLang() {
+		var page = (document.documentElement.lang || '').toLowerCase().indexOf('ar') === 0 ? 'ar' : (document.documentElement.lang ? 'en' : cfg.siteLang);
+		if (store('aia_page_lang') !== page) { store('aia_page_lang', page); store('aia_lang', page); }
+		return store('aia_lang') || page;
+	}
+
 	// ── Public ───────────────────────────────────────────────────────────────
 	window.AIAWidget = {
 		mount: function (config, shadowRoot, launcherBtn, open) {
 			cfg = config; root = shadowRoot; launcher = launcherBtn;
 			S = {
-				lang: store('aia_lang') || ((document.documentElement.lang || '').toLowerCase().indexOf('ar') === 0 ? 'ar' : cfg.siteLang),
+				lang: pageLang(),
 				key: store('aia_key'), messages: [], local: [], lastId: 0, conv: null, avail: null,
 				mode: 'text', open: false, unread: 0, timer: null, sending: false, polling: false
 			};

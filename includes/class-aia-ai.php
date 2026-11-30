@@ -33,7 +33,7 @@ class AIA_AI {
 	 * @return array{status:string, text?:string, payload?:array, debug:array}
 	 *   status: answered | handoff (no source / model said so) | skipped (nothing to read, or off) | error
 	 */
-	public static function answer( ?array $c, string $text, string $lang, array $close, array $products, bool $live ): array {
+	public static function answer( ?array $c, string $text, string $lang, array $close, array $products, bool $live, int $page_product = 0 ): array {
 		$debug = [];
 		if ( ! self::enabled() ) return [ 'status' => 'skipped', 'debug' => [ 'reason' => 'off' ] ];
 
@@ -43,7 +43,16 @@ class AIA_AI {
 			$src[ 'A' . $a['id'] ] = [ 'kind' => 'answer', 'row' => $a,
 				'text' => 'Saved answer from the team (reuse its wording). Question: ' . AIA_Answers::title( $a, $lang ) . ' Answer: ' . AIA_Answers::reply_text( $a, $lang ) ];
 		}
+		// The product page the customer is on: its live facts and its own description first.
+		if ( $page_product && ( $card = AIA_Products::card( $page_product ) ) ) {
+			$src[ 'P' . $page_product ] = [ 'kind' => 'product', 'row' => $card,
+				'text' => '[product, the page the customer is on] ' . $card['name'] . ' · price ' . ( $card['price'] !== '' ? $card['price'] : 'ask' ) . ' · ' . ( $card['in_stock'] ? 'in stock' : 'out of stock' ) ];
+			foreach ( AIA_Knowledge::for_product( $page_product, 2 ) as $k ) {
+				$src[ 'K' . $k['id'] ] = [ 'kind' => 'knowledge', 'row' => $k, 'text' => '[' . $k['type'] . '] ' . $k['title'] . ': ' . $k['body'] ];
+			}
+		}
 		foreach ( AIA_Knowledge::search( $text, $lang, 4 ) as $k ) {
+			if ( isset( $src[ 'K' . $k['id'] ] ) ) continue;
 			$src[ 'K' . $k['id'] ] = [ 'kind' => 'knowledge', 'row' => $k,
 				'text' => '[' . $k['type'] . '] ' . $k['title'] . ': ' . $k['body'] ];
 		}
@@ -63,6 +72,7 @@ class AIA_AI {
 		foreach ( $src as $id => $s ) $lines[] = '[' . $id . '] ' . AIA_Util::cut( self::mask( $s['text'] ), 900 );
 		$about = '';
 		if ( $c && (string) $c['verified_model'] !== '' ) $about = "\nThe customer owns: " . $c['verified_model'] . '.';
+		if ( $page_product ) $about .= "\nThe customer is on the product page of " . get_the_title( $page_product ) . '; "it" or "this" means this product.';
 
 		$contents = self::history( $c, $text );
 		$contents[] = [ 'role' => 'user', 'parts' => [ [ 'text' =>

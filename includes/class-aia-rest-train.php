@@ -318,7 +318,7 @@ class AIA_Rest_Train {
 		if ( $text === '' ) return new WP_Error( 'aiagent_empty', 'Type a question to test.', [ 'status' => 400 ] );
 		$lang = AIA_Util::lang( $req->get_param( 'lang' ) );
 		$use_ai = $req->get_param( 'use_ai' ) === null ? true : filter_var( $req->get_param( 'use_ai' ), FILTER_VALIDATE_BOOLEAN );
-		$d    = AIA_Rest_Widget::decide( null, $text, (string) $req->get_param( 'intent' ), $lang, false, $use_ai );
+		$d    = AIA_Rest_Widget::decide( null, $text, (string) $req->get_param( 'intent' ), $lang, false, $use_ai, absint( $req->get_param( 'product_id' ) ) );
 
 		$m = AIA_Answers::match( $text );
 		$candidates = [];
