@@ -30,6 +30,7 @@ Gemini answers and the photo Case Library are Phases 2–3 ([SPEC-v3](docs/SPEC-
 
 ## Docs
 
+- **[iBird app guide](docs/IBIRD-APP-GUIDE.md)** — hand this to the iBird iPhone app team: the Support, Train and Manage screens, every route with real example responses, pushes, errors, EN/AR labels and an acceptance checklist.
 - [Spec v3](docs/SPEC-v3.md) — **current plan.** Gemini free tier, zero-AI answer layer first, item search, warranty check from iStock Suite invoices, photo Case Library, live 1:1 hand-off in the iBird app with availability / snooze and WhatsApp fallback.
 - [App integration](docs/APP-INTEGRATION.md) — what the plugin provides to the iBird iPhone app: hand-off pushes, one-to-one chat and availability REST routes.
 - [Spec v2](docs/SPEC-v2.md) — superseded by v3 (Gemini File Search, Approved Answers layer, citation gate).

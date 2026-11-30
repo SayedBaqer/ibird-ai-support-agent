@@ -1,5 +1,8 @@
 # Connecting the AI Support Agent to the iBird iPhone app
 
+> Building the app screens? Start with **[IBIRD-APP-GUIDE.md](IBIRD-APP-GUIDE.md)**: the same routes as a
+> screen-by-screen guide with real example responses. This page is the short contract.
+
 The iBird app (iStock Suite + iRing in one app) will show hand-off conversations and let staff
 chat one to one with the customer. This page lists what the plugin must provide. The
 notification side is already built in iStock Suite (`ISB_Push`, 3.6.136 and later).
@@ -64,7 +67,7 @@ Conversations already in hand-off continue.
 
 | Method & path | Who | Does |
 |---|---|---|
-| `GET /app/availability` | staff | `{state, reason, until, next_open_at, changed_by, changed_at, on_duty: [{user_id, name, has_device}], me_on_duty, schedule, holidays, wait_minutes}` |
+| `GET /app/availability` | staff | `{state, online, until, next_open_at, last_action, changed_by, changed_at, on_duty: [{user_id, name, has_device}], me_on_duty, me_has_device, push_ready, schedule, holidays, wait_minutes, timezone}` |
 | `POST /app/availability/stop` | staff | Chat off until resumed |
 | `POST /app/availability/snooze` `{minutes}` or `{until: "next_open"\|ISO time}` | staff | Off until that time, then back on automatically |
 | `POST /app/availability/resume` | staff | Clears stop and snooze |
