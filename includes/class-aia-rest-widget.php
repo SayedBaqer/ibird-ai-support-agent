@@ -262,12 +262,13 @@ class AIA_Rest_Widget {
 			}
 		}
 
-		$r = AIA_Products::search( $text );
+		$r = AIA_Products::search( $text, $pid );
 		$debug['search'] = $r['parsed'];
 		$debug['search_relaxed'] = $r['relaxed'];
 		// A typed question that only matched products loosely is not really answered:
 		// close saved answers come first; otherwise say so (it lands in "To teach") and still show the products.
-		$loose = $intent !== 'search' && $r['relaxed'];
+		// Matched only through product descriptions: with Gemini on, let it answer the actual question from them.
+		$loose = $intent !== 'search' && ( $r['relaxed'] || ( ! empty( $r['by_description'] ) && $allow_ai && AIA_AI::enabled() ) );
 		if ( $r['items'] && ! $loose ) {
 			$p = [ 'type' => 'products', 'items' => $r['items'], 'shop_url' => $r['shop_url'] ];
 			if ( $chips ) $p['suggest'] = $chips;
