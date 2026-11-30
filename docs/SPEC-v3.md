@@ -272,23 +272,40 @@ Moving to paid is enabling billing on the Google project; nothing else changes.
 | Spam | Honeypot field + rate limit; Turnstile optional |
 | Daily budget | Per-model caps below Google's limits, with the degraded mode above |
 
-## 10. Data model (prefix `{$wpdb->prefix}aiagent_`)
+## 10. Data model (prefix `{$wpdb->prefix}aia_`)
+
+2.x keeps its own data in `aia_*` tables and options. AI Support Agent 1.x used `aiagent_*` (some with the
+same names and different columns), which 2.x never writes; see "Upgrading from 1.x" below.
 
 | Table | Key columns |
 | --- | --- |
-| `conversations` | `id`, `public_key`, `status` (`ai`/`handoff`/`closed`), `assigned_user_id`, `customer_name`, `customer_mobile`, `verified_model`, `lang`, `ref` (S-1042), `last_seen_at`, `updated_at` |
-| `messages` | `id`, `conversation_id`, `from` (`customer`/`ai`/`staff`), `staff_user_id`, `text`, `attachment_id`, `layer` (button/search/warranty/cache/approved/gemini/human), `source_ids`, `client_uuid`, `created_at` |
-| `knowledge` | `id`, `type` (product/page/post/manual/policy/procedure), `product_id`, `model`, `lang`, `title`, `body`, `body_norm` (FULLTEXT), `embedding` (BLOB, optional), `content_hash`, `updated_at` |
-| `answers` | `id`, `variants`, `variants_norm` (FULLTEXT), `answer_en`, `answer_ar`, `category`, `status`, `uses`, `last_used` |
-| `cases` | `id`, `title`, `models`, `symptom`, `cause`, `fix_steps`, `warranty_impact`, `escalate_when`, `lang`, `status` (draft/live), `source_conversation_id`, `uses`, `solved_count`, `text_embedding` |
-| `case_media` | `id`, `case_id`, `attachment_id`, `role` (symptom/fix/reference), `analysis_json`, `image_embedding`, `file_hash` |
-| `case_notes` | `id`, `case_id`, `author` (staff user / ai), `text`, `attachment_id`, `created_at` |
-| `quota` | `day`, `model`, `requests`, `tokens` |
-| `availability_log` | `id`, `user_id`, `action` (stop/resume/snooze/schedule/holiday/duty), `value`, `created_at` |
+| `aia_conversations` | `id`, `public_key`, `ref` (S-1042), `status` (`ai`/`handoff`/`closed`), `assigned_user_id`, `customer_name`, `customer_mobile`, `verified_model`, `verified_product_id`, `topic`, `lang`, `staff_read_id`, `handoff_at`, `last_seen_at`, `updated_at` |
+| `aia_messages` | `id`, `conversation_id`, `sender` (`customer`/`ai`/`staff`/`system`), `staff_user_id`, `text`, `payload` (JSON: cards, forms, photo, case …), `layer` (answer/ai/search/warranty/order/suggest/fallback/case/photo/human/unanswered …), `client_uuid`, `created_at` |
+| `aia_answers` | `id`, `status`, `question_en`, `question_ar` (one wording per line), `answer_en`, `answer_ar`, `link_url`, `photo_id`, `product_id`, `uses`, `last_used`, `source_conversation_id` |
+| `aia_knowledge` | `id`, `source` (post/note), `ref_id`, `chunk_no`, `type` (product/page/post/note), `product_id`, `lang`, `title`, `url`, `body`, `norm` (normalised, stemmed words; FULLTEXT), `content_hash` |
+| `aia_notes` | `id`, `status`, `title`, `body_en`, `body_ar`, `link_url`, `product_id` |
+| `aia_cases` | `id`, `status` (draft/live), `title_en/ar`, `symptom_en/ar`, `cause_en/ar`, `fix_steps_en/ar`, `models`, `warranty_impact`, `escalate_when`, `analysis` (JSON), `text_embedding`, `uses`, `solved_count`, `unsolved_count`, `source_conversation_id` |
+| `aia_case_media` | `id`, `case_id`, `attachment_id`, `role` (symptom/fix/reference), `embedding`, `file_hash` |
+| `aia_case_notes` | `id`, `case_id`, `author_user_id` (0 = AI), `kind` (note/analysis/reply/final), `text` |
+| `aia_photos` | customer chat photos: `id`, `conversation_id`, `message_id`, `file` (private folder), `consent`, `case_id`, `embedding` |
+| `aia_availability_log` | `id`, `user_id`, `action` (stop/resume/snooze/schedule/duty), `value`, `created_at` |
 
-Settings in one option `aiagent_settings`; availability in `aiagent_availability` (schedule, holidays, stop, `snooze_until`, wait limit, WhatsApp number, texts). On-duty is user meta `aiagent_on_duty`.
+Options: `aia_settings`, `aia_availability`, `aia_gemini_key` (or the `AIAGENT_GEMINI_KEY` constant), `aia_quota`
+(today's use per purpose), `aia_v1_migrated` (carry-over report). On-duty is user meta `aia_on_duty`.
+Customer photos are in `uploads/aia-private/` (direct access denied, random names).
 
-Vectors are float32 BLOBs (768 dims ≈ 3 KB each). A few thousand vectors are searched in PHP from an object-cached array; move to MariaDB 11.7+ `VECTOR` if this grows past ~50k.
+Vectors (768 dims) are stored base64 float32, unit length, and searched in PHP (dot product); fine for a few
+thousand photos. Move to MariaDB 11.7+ `VECTOR` if this grows past ~50k.
+
+### Upgrading from 1.x
+
+This repository published AI Support Agent 1.3.0–1.10.6, which turns on background updates for itself. 2.x
+therefore ships as its drop-in successor: same folder and main file (`ai-support-agent/ai-support-agent.php`),
+same release asset name (`ai-support-agent.zip`), version 2.0.0. On the first run (`AIA_Legacy`) it copies the
+1.x Gemini key, WhatsApp number, e-mail, widget position and retention, persona and active policy rules,
+taught examples (→ live saved answers, with photo and use count) and manual chunks (→ knowledge notes), and
+removes 1.x cron jobs. 1.x tables are not written; the 1.x serial register is read as a warranty fallback;
+1.x chats are not converted. Uninstall in "delete everything" mode also removes the 1.x leftovers.
 
 ## 11. Screens
 
@@ -338,12 +355,15 @@ Each phase ships something usable; move on only when its gate passes.
    - **Built** (plugin 0.1.0).
 1b. **Training and management from the app** — saved answers with photo, "Did you mean" chips, Save as answer from a chat, To teach, Try it, settings and stats routes; wp-admin Answers page. Still no Gemini.
    - Gate: a question asked twice on the website appears in To teach; teaching it from the phone makes the website answer it word for word.
-   - **Built** (plugin 0.2.0). The app's Support / Train / Manage screens are specified in APP-INTEGRATION.md.
-2. **Knowledge and Gemini answers** — own index (sync products, pages, posts, manuals), Flash-Lite with structured output (close saved answers as top source), source gate, quota guard and degraded mode.
+   - **Built** (plugin 0.2.0). The app's Support / Train / Manage screens are specified in IBIRD-APP-GUIDE.md.
+1c. **Auto-update from GitHub** — updater (same mechanism as iStock Suite / iRing), background updates, Update now from wp-admin and the app, release workflow on `v*` tags. **Built** (2.0.0).
+2. **Knowledge and Gemini answers** — own index (sync products, pages, posts, knowledge notes), Flash-Lite with structured output (close saved answers as top source), source gate, PII masking, quota guard and degraded mode.
    - Gate: 30 product questions answered with sources in both languages; off-topic questions refused; quota guard survives a forced 429.
-3. **Case Library** — staff upload, analyse, discuss, finalise; embeddings; customer photo matching; consent and retention.
+   - **Built** (2.0.0), tested against a simulated Gemini API (request format, masking, source gate, 429 pause, thinking-config fallback). Still to do on the live site: run the gate with a real key (*Settings → Test connection* first).
+3. **Case Library** — staff upload, analyse, discuss, finalise; embeddings; customer photo matching; consent and retention; Save as case from chats.
    - Gate: 10 test photos of known faults matched to the right case; 5 unknown faults handed off.
-4. **Learning loop** — ratings, "Save as case" from chats, weekly unanswered report, procedures, photo test set.
+   - **Built** (2.0.0), tested with a simulated Gemini API. The real gate needs real photos and a key; tune `case_match` (default 70 %) from the results.
+4. **Learning loop** — ratings, weekly unanswered report, procedures, photo test set.
 5. **Later** — iRing ring-order status via `iro_bridge()`; paid tier with File Search for long manuals; staff copilot (suggested replies).
 
 ## Open questions
@@ -353,6 +373,7 @@ Each phase ships something usable; move on only when its gate passes.
 3. Should on-duty switch off automatically at the end of a shift?
 4. ~~OK to add read-only methods to `isb_bridge()`?~~ Added on iStock Suite branch `claude/loving-gates-l5osoi` (based on `ios-app`); needs merging.
 5. Are serials always entered on website-order invoices, or only for shop sales?
+6. When to publish 2.0.0: every release here is installed automatically on sites still running 1.x. Test on staging first.
 
 ## Sources
 
