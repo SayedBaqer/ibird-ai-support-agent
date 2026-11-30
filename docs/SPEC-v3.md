@@ -90,13 +90,14 @@ The customer gives **a serial number or an invoice / order number, plus their mo
 - Serials and invoice numbers are **sequential and guessable**, so **nothing is shown on a serial alone**. Lookups are rate limited (e.g. 5 per hour per visitor).
 - Website orders are mirrored into invoices by `ISB_WooSync`, so one lookup covers shop and website sales. If a mirrored line has no serial, the order number + mobile path still works.
 
-**New read-only methods to add to `isb_bridge()`** (small change in iStock Suite, keeps this plugin off its tables):
+**Read-only methods on `isb_bridge()`** (added in iStock Suite, keeps this plugin off its tables; issued invoices only, drafts and voided ignored):
 
 | Method | Returns |
 | --- | --- |
-| `find_sale_by_serial( $serial )` | `{ doc_id, doc_number, issue_date, customer_id, product_id, item_name, warranty, serial }` or null |
-| `find_sale_by_number( $doc_number )` | the document with its lines (same fields) or null |
-| `customer_mobile( $customer_id )` | normalised mobile for the match check |
+| `find_sale_by_serial( $serial )` | `{ doc_id, doc_number, issue_date, status, phones[], item: { product_id, variation_id, name, sku, warranty, serial, serials[], qty } }` or null. Exact match on one serial of a line, case-insensitive |
+| `find_sale_by_number( $number )` | Same document fields with `items[]`, by invoice number or by the WooCommerce order number it mirrors (`_isb_invoice_id`) |
+
+`phones` are the digits of the customer's mobile and phone and the invoice's contact phone. They are only compared in PHP (last 8 digits), never shown or sent anywhere.
 
 ### Warranty
 
@@ -346,7 +347,7 @@ Each phase ships something usable; move on only when its gate passes.
 1. WhatsApp business number for the fallback link.
 2. Default working hours and the wait limit.
 3. Should on-duty switch off automatically at the end of a shift?
-4. OK to add the three read-only methods to `isb_bridge()` in iStock Suite?
+4. ~~OK to add read-only methods to `isb_bridge()`?~~ Added on iStock Suite branch `claude/loving-gates-l5osoi` (based on `ios-app`); needs merging.
 5. Are serials always entered on website-order invoices, or only for shop sales?
 
 ## Sources

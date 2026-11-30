@@ -47,11 +47,12 @@ Use the same auth as the iStock app, so the app's existing token works:
 | Method & path | Returns / does |
 |---|---|
 | `GET /app/conversations?filter=handoff\|mine\|all&since=&q=` | `[{id, ref, customer, status, assigned_user_id, assigned_name, last_text, last_at, unread, customer_left, whatsapp_url}]`. `q` searches by `ref` (customers quote it on WhatsApp). `whatsapp_url` opens the staff member's WhatsApp to the customer's mobile with a prefilled message. |
-| `GET /app/conversations/{id}/messages?after=<message id>` | `[{id, from: customer\|ai\|staff, staff_name, text, at}]` |
+| `GET /app/conversations/{id}` | One conversation, same fields as the list (plus `customer_mobile`, `verified_model`, `topic`, `handoff_at`, `page_url`) |
+| `GET /app/conversations/{id}/messages?after=<message id>` | `[{id, from: customer\|ai\|staff\|system, staff_name, text, summary, layer, at}]`. `system` = notes such as "Ali joined the chat"; `summary` = one line describing product cards the assistant showed. Reading marks the chat as read. |
 | `POST /app/conversations/{id}/reply` `{text, client_uuid}` | Saves the staff message and sends it to the customer. If `assigned_user_id` is 0, sets it to the current user. If another user holds it, returns **409**, unless they are an admin and pass `take_over: true`. Ignores a repeated `client_uuid`. |
 | `POST /app/conversations/{id}/release` | `assigned_user_id = 0`; the next customer message notifies everyone again |
-| `POST /app/conversations/{id}/close` | `status = closed` |
-| `POST /app/conversations/{id}/save-case` | Creates a **draft case** (Case Library, SPEC-v3 §4) from the conversation and its photos |
+| `POST /app/conversations/{id}/close` | `status = closed`. Release and close are allowed for the holder, an admin, or anyone when nobody holds the chat; otherwise **409** |
+| `POST /app/conversations/{id}/save-case` | *Phase 3, not built yet.* Creates a **draft case** (Case Library, SPEC-v3 §4) from the conversation and its photos |
 
 Answers from humans can also be offered as draft "approved answers" (see SPEC-v3 §5).
 
@@ -67,7 +68,7 @@ Conversations already in hand-off continue.
 | `POST /app/availability/stop` | staff | Chat off until resumed |
 | `POST /app/availability/snooze` `{minutes}` or `{until: "next_open"\|ISO time}` | staff | Off until that time, then back on automatically |
 | `POST /app/availability/resume` | staff | Clears stop and snooze |
-| `POST /app/duty` `{on: true\|false}` | staff | Sets the caller's on-duty switch. Turning it on requires a registered push device |
+| `POST /app/duty` `{on: true\|false}` | staff | Sets the caller's on-duty switch. When iStock push is set up, turning it on from the app requires a registered push device (**409** `aiagent_no_device` otherwise); the wp-admin Inbox sends `source: "admin"` and skips this |
 | `POST /app/availability/settings` `{schedule, holidays, wait_minutes, whatsapp_number}` | admin (`manage_options`) | Working hours (per weekday, one or more `["09:00","13:00"]` shifts), closed dates, wait limit, WhatsApp number |
 
 `state` is one of `stopped`, `snoozed`, `holiday`, `closed_hours`, `no_staff`, `online`, checked in that
