@@ -243,7 +243,17 @@ class AIA_Availability {
 	const MODE_KEY     = 'aia_duty_mode';      // '' / 'manual' | 'shop' | 'mine'
 	const HOURS_KEY    = 'aia_duty_hours';     // personal weekly shifts (same shape as the shop schedule)
 	const OVERRIDE_KEY = 'aia_duty_override';  // ['on' => bool, 'until' => unix] — a manual flip in an automatic mode
+	const COMBINE_KEY  = 'aia_duty_combine';   // '1' = automatic mode AND the phone (Focus / Shortcuts) must agree
+	const PHONE_KEY    = 'aia_duty_phone';     // last phone signal: '1' available, '0' not (absent = available)
 	const MODES        = [ 'manual', 'shop', 'mine' ];
+
+	public static function duty_combine( int $user_id ): bool {
+		return get_user_meta( $user_id, self::COMBINE_KEY, true ) === '1';
+	}
+
+	public static function phone_available( int $user_id ): bool {
+		return get_user_meta( $user_id, self::PHONE_KEY, true ) !== '0';
+	}
 
 	public static function duty_mode( int $user_id ): string {
 		$m = (string) get_user_meta( $user_id, self::MODE_KEY, true );
@@ -298,15 +308,21 @@ class AIA_Availability {
 		$o   = self::duty_override( $user_id, $now );
 		if ( $o ) return $o['on'];
 		$a = self::duty_schedule( $user_id );
-		return ! self::is_holiday( $a, $now ) && self::in_hours( $a, $now );
+		if ( self::is_holiday( $a, $now ) || ! self::in_hours( $a, $now ) ) return false;
+		return ! self::duty_combine( $user_id ) || self::phone_available( $user_id );
 	}
 
 	/**
 	 * The on/off switch (app, Focus filter, Shortcuts). In Manual mode it is the duty state;
-	 * in an automatic mode it holds until the schedule next starts or ends a shift.
+	 * in an automatic mode it holds until the schedule next starts or ends a shift. With "also follow
+	 * iPhone" on, a signal from the phone (Focus / Shortcuts) is stored as the phone's state instead,
+	 * and counts together with the hours until the phone sends another one.
 	 */
 	public static function set_duty( int $user_id, bool $on, string $source = '' ): void {
-		if ( self::duty_mode( $user_id ) === 'manual' ) {
+		if ( self::duty_mode( $user_id ) !== 'manual' && self::duty_combine( $user_id ) && in_array( $source, [ 'focus', 'shortcut', 'offline' ], true ) ) {
+			update_user_meta( $user_id, self::PHONE_KEY, $on ? '1' : '0' );
+			delete_user_meta( $user_id, self::OVERRIDE_KEY );
+		} elseif ( self::duty_mode( $user_id ) === 'manual' ) {
 			if ( $on ) update_user_meta( $user_id, self::DUTY_KEY, '1' );
 			else delete_user_meta( $user_id, self::DUTY_KEY );
 		} else {
@@ -317,8 +333,12 @@ class AIA_Availability {
 	}
 
 	/** Switch mode (clears any override). $hours: cleaned personal shifts, or null to keep. */
-	public static function set_duty_mode( int $user_id, string $mode, ?array $hours ): void {
+	public static function set_duty_mode( int $user_id, string $mode, ?array $hours, ?bool $combine = null ): void {
 		if ( $hours !== null ) update_user_meta( $user_id, self::HOURS_KEY, $hours );
+		if ( $combine !== null ) {
+			if ( $combine && $mode !== 'manual' ) update_user_meta( $user_id, self::COMBINE_KEY, '1' );
+			else delete_user_meta( $user_id, self::COMBINE_KEY );
+		}
 		if ( $mode === 'manual' ) {
 			// Keep what the user was just doing, so switching to Manual doesn't flip them.
 			$was = self::is_on_duty( $user_id );
@@ -382,6 +402,8 @@ class AIA_Availability {
 			'me_duty_mode' => $for_user ? self::duty_mode( $for_user ) : 'manual',
 			'me_duty_hours'=> $for_user ? self::duty_hours( $for_user ) : null,
 			'me_duty_override_until' => $for_user && ( $o = self::duty_override( $for_user ) ) ? AIA_Util::iso( $o['until'] ) : null,
+			'me_duty_combine'        => $for_user ? self::duty_combine( $for_user ) : false,
+			'me_phone_available'     => $for_user ? self::phone_available( $for_user ) : true,
 			'me_next_duty_change'    => $for_user && self::duty_mode( $for_user ) !== 'manual' ? AIA_Util::iso( self::next_duty_change( $for_user ) ) : null,
 			'push_ready'   => self::push_ready(),
 			'schedule'     => $a['schedule'],

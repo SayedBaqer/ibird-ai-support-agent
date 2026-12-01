@@ -47,3 +47,4 @@ foreach ( [ 'conversations', 'messages', 'ratings', 'tickets', 'categories', 'ta
 foreach ( [ 'aiagent_settings', 'aiagent_db_version', 'aiagent_last_auto_update' ] as $o ) delete_option( $o );
 wp_clear_scheduled_hook( 'aia_reindex_batch' );
 delete_metadata( 'user', 0, 'aia_on_duty', '', true );
+foreach ( [ 'aia_duty_mode', 'aia_duty_hours', 'aia_duty_override', 'aia_duty_combine', 'aia_duty_phone' ] as $k ) delete_metadata( 'user', 0, $k, '', true );

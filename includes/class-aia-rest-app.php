@@ -180,7 +180,10 @@ class AIA_Rest_App {
 		return self::availability( $req );
 	}
 
-	/** `{mode: "manual"|"shop"|"mine", hours?: {sat: [["09:00","17:00"]], …}}` — how the caller's duty is decided. */
+	/**
+	 * `{mode: "manual"|"shop"|"mine", hours?: {sat: [["09:00","17:00"]], …}, combine?: bool}` — how the
+	 * caller's duty is decided. `combine`: in an automatic mode, the phone (Focus / Shortcuts) must also agree.
+	 */
 	public static function duty_mode( WP_REST_Request $req ) {
 		$mode = (string) $req->get_param( 'mode' );
 		if ( ! in_array( $mode, AIA_Availability::MODES, true ) ) {
@@ -195,7 +198,8 @@ class AIA_Rest_App {
 			return new WP_Error( 'aiagent_no_hours', 'Add at least one shift to your hours.', [ 'status' => 400 ] );
 		}
 		if ( $mode !== 'manual' && ( $e = self::need_device( '' ) ) ) return $e;
-		AIA_Availability::set_duty_mode( self::me(), $mode, $hours );
+		$combine = $req->get_param( 'combine' );
+		AIA_Availability::set_duty_mode( self::me(), $mode, $hours, $combine === null ? null : filter_var( $combine, FILTER_VALIDATE_BOOLEAN ) );
 		return self::availability( $req );
 	}
 
