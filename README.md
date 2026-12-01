@@ -30,12 +30,11 @@ Then: *AI Support → Settings*: WhatsApp number, working hours and holidays, Ge
 
 Same as iStock Suite and iRing:
 
-1. Bump the version in `ai-support-agent.php` (header `Version:` and `AIA_VERSION`) and install it on the site.
-2. *AI Support → Settings → Updates → **Publish vX.Y.Z to GitHub*** (needs a GitHub token with write access, saved in the same box). It builds `ai-support-agent.zip` from the site's plugin files and publishes the release.
-   Or, from git: merge to `main` and push a tag (`git tag v2.0.1 && git push origin v2.0.1`); `.github/workflows/release.yml` checks the version, lints, builds the ZIP and publishes (it skips a release already published from wp-admin).
+1. Bump the version in `ai-support-agent.php` (header `Version:` and `AIA_VERSION`) and push. **That's it:** `.github/workflows/release.yml` sees the new version, lints, builds `ai-support-agent.zip` and publishes release `vX.Y.Z` automatically (on pushes to `main` or `claude/**` branches). It does nothing if that version is already released or is not higher than the latest release.
+2. Other ways, all still work: *AI Support → Settings → Updates → **Publish vX.Y.Z to GitHub*** from the site, pushing a tag `vX.Y.Z`, or *Actions → Release → Run workflow*.
 3. Sites see it under Plugins and, unless switched off (*Settings → Updates*), install it in the background.
 
-⚠️ Every release here reaches live sites automatically, including sites still on 1.x. Test on a staging site before tagging.
+⚠️ Every release here reaches live sites automatically, including sites still on 1.x. Test on a staging site before bumping the version.
 
 ## Docs
 

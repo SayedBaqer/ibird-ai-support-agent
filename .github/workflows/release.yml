@@ -1,19 +1,26 @@
-# Builds the plugin ZIP and publishes a GitHub release when a version tag is pushed.
-# WordPress sites running the plugin see the release as a normal plugin update, and install it
+# Publishes a GitHub release automatically whenever a push raises the plugin version.
+# WordPress sites running the plugin see the release as a normal plugin update and install it
 # automatically unless that is switched off. Sites still on AI Support Agent 1.x also update to it:
 # the ZIP keeps 1.x's name and folder (ai-support-agent.zip → ai-support-agent/ai-support-agent.php).
 #
-#   1. Bump the version in ai-support-agent.php (header "Version:" and AIA_VERSION).
-#   2. Merge to main, then:  git tag v2.0.0 && git push origin v2.0.0
-#      (or press "Publish release" in AI Support → Settings → Updates, like iStock Suite / iRing).
+# To release: bump the version in ai-support-agent.php (header "Version:" and AIA_VERSION) and push.
+# That's all. If the version is already released, or is not higher than the latest release, nothing
+# happens. A pushed tag v* or "Run workflow" on the Actions tab also works.
 name: Release
 
 on:
   push:
+    branches: [ 'main', 'claude/**' ]
     tags: [ 'v*' ]
+    paths: [ 'ai-support-agent.php', '.github/workflows/release.yml' ]
+  workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
@@ -21,17 +28,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Check the tag matches the plugin version
+      - name: Read the plugin version
+        id: ver
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           V=$(sed -nE "s/.*define\( 'AIA_VERSION', '([0-9.]+)' \);.*/\1/p" ai-support-agent.php)
           H=$(sed -nE 's/^ \* Version:[[:space:]]+([0-9.]+).*/\1/p' ai-support-agent.php)
-          echo "AIA_VERSION=$V header=$H tag=$GITHUB_REF_NAME"
-          [ "v$V" = "$GITHUB_REF_NAME" ] && [ "$V" = "$H" ] || { echo "::error::Tag $GITHUB_REF_NAME must equal v + AIA_VERSION ($V) and the header Version ($H)"; exit 1; }
+          echo "AIA_VERSION=$V header=$H ref=$GITHUB_REF_NAME"
+          [ -n "$V" ] && [ "$V" = "$H" ] || { echo "::error::AIA_VERSION ($V) and header Version ($H) must match"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "v$V" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME must equal v$V"; exit 1
+          fi
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+
+          if gh release view "v$V" >/dev/null 2>&1; then
+            echo "v$V is already released; nothing to do."; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          LATEST=$(gh release list --limit 50 --json tagName --jq '.[].tagName' | sed 's/^v//' | sort -V | tail -1)
+          if [ -n "$LATEST" ] && [ "$(printf '%s\n%s\n' "$LATEST" "$V" | sort -V | tail -1)" != "$V" ]; then
+            echo "v$V is lower than the latest release v$LATEST; not releasing."; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "skip=0" >> "$GITHUB_OUTPUT"
 
       - name: Lint PHP
+        if: steps.ver.outputs.skip == '0'
         run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l > /dev/null
 
       - name: Build ZIP
+        if: steps.ver.outputs.skip == '0'
         run: |
           mkdir -p build/ai-support-agent
           rsync -a --exclude '.git' --exclude '.github' --exclude 'docs' --exclude 'build' ./ build/ai-support-agent/
@@ -40,10 +65,10 @@ jobs:
           unzip -l ai-support-agent.zip | tail -1
 
       - name: Publish release
+        if: steps.ver.outputs.skip == '0'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
         run: |
-          # Already published from wp-admin ("Publish release" button)? Then leave it as it is.
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then echo "Release exists; nothing to do."; exit 0; fi
-          gh release create "$GITHUB_REF_NAME" build/ai-support-agent.zip \
-            --title "AI Support Agent $GITHUB_REF_NAME" --generate-notes
+          gh release create "$TAG" build/ai-support-agent.zip \
+            --target "$GITHUB_SHA" --title "AI Support Agent $TAG" --generate-notes --latest
