@@ -240,20 +240,96 @@ class AIA_Availability {
 
 	// ── On duty ─────────────────────────────────────────────────────────────
 
-	/** @return int[] users currently switched on duty */
+	const MODE_KEY     = 'aia_duty_mode';      // '' / 'manual' | 'shop' | 'mine'
+	const HOURS_KEY    = 'aia_duty_hours';     // personal weekly shifts (same shape as the shop schedule)
+	const OVERRIDE_KEY = 'aia_duty_override';  // ['on' => bool, 'until' => unix] — a manual flip in an automatic mode
+	const MODES        = [ 'manual', 'shop', 'mine' ];
+
+	public static function duty_mode( int $user_id ): string {
+		$m = (string) get_user_meta( $user_id, self::MODE_KEY, true );
+		return in_array( $m, self::MODES, true ) ? $m : 'manual';
+	}
+
+	/** Personal shifts; every weekday present. */
+	public static function duty_hours( int $user_id ): array {
+		$h = get_user_meta( $user_id, self::HOURS_KEY, true );
+		$out = [];
+		foreach ( self::DAYS as $d ) $out[ $d ] = is_array( $h ) && isset( $h[ $d ] ) ? (array) $h[ $d ] : [];
+		return $out;
+	}
+
+	/** The schedule an automatic mode follows (personal hours still skip shop holidays). */
+	private static function duty_schedule( int $user_id ): array {
+		$a = self::get();
+		if ( self::duty_mode( $user_id ) === 'mine' ) $a['schedule'] = self::duty_hours( $user_id );
+		return $a;
+	}
+
+	/** Active manual override in an automatic mode, or null. */
+	public static function duty_override( int $user_id, ?int $now = null ): ?array {
+		$o = get_user_meta( $user_id, self::OVERRIDE_KEY, true );
+		if ( ! is_array( $o ) || (int) ( $o['until'] ?? 0 ) <= ( $now ?? time() ) ) return null;
+		return [ 'on' => ! empty( $o['on'] ), 'until' => (int) $o['until'] ];
+	}
+
+	/** Next time the user's schedule starts or ends a shift after $now (null if none in 14 days). */
+	public static function next_duty_change( int $user_id, ?int $now = null ): ?int {
+		$now  = $now ?? time();
+		$best = null;
+		foreach ( self::intervals( self::duty_schedule( $user_id ), $now ) as $iv ) {
+			foreach ( $iv as $t ) if ( $t > $now && ( $best === null || $t < $best ) ) $best = $t;
+		}
+		return $best;
+	}
+
+	/** @return int[] users on duty right now (manual switch, or their schedule / override). */
 	public static function on_duty_users(): array {
 		$ids = get_users( [ 'meta_key' => self::DUTY_KEY, 'meta_value' => '1', 'fields' => 'ID' ] ); // phpcs:ignore
-		return array_map( 'intval', (array) $ids );
+		$ids = array_map( 'intval', (array) $ids );
+		$auto = get_users( [ 'meta_key' => self::MODE_KEY, 'meta_value' => [ 'shop', 'mine' ], 'meta_compare' => 'IN', 'fields' => 'ID' ] ); // phpcs:ignore
+		foreach ( array_map( 'intval', (array) $auto ) as $uid ) $ids[] = $uid;
+		$ids = array_values( array_unique( $ids ) );
+		return array_values( array_filter( $ids, [ __CLASS__, 'is_on_duty' ] ) );
 	}
 
-	public static function is_on_duty( int $user_id ): bool {
-		return get_user_meta( $user_id, self::DUTY_KEY, true ) === '1';
+	public static function is_on_duty( int $user_id, ?int $now = null ): bool {
+		if ( self::duty_mode( $user_id ) === 'manual' ) return get_user_meta( $user_id, self::DUTY_KEY, true ) === '1';
+		$now = $now ?? time();
+		$o   = self::duty_override( $user_id, $now );
+		if ( $o ) return $o['on'];
+		$a = self::duty_schedule( $user_id );
+		return ! self::is_holiday( $a, $now ) && self::in_hours( $a, $now );
 	}
 
-	public static function set_duty( int $user_id, bool $on ): void {
-		if ( $on ) update_user_meta( $user_id, self::DUTY_KEY, '1' );
-		else delete_user_meta( $user_id, self::DUTY_KEY );
-		self::log( $user_id, 'duty', $on ? 'on' : 'off' );
+	/**
+	 * The on/off switch (app, Focus filter, Shortcuts). In Manual mode it is the duty state;
+	 * in an automatic mode it holds until the schedule next starts or ends a shift.
+	 */
+	public static function set_duty( int $user_id, bool $on, string $source = '' ): void {
+		if ( self::duty_mode( $user_id ) === 'manual' ) {
+			if ( $on ) update_user_meta( $user_id, self::DUTY_KEY, '1' );
+			else delete_user_meta( $user_id, self::DUTY_KEY );
+		} else {
+			$until = self::next_duty_change( $user_id ) ?? time() + DAY_IN_SECONDS;
+			update_user_meta( $user_id, self::OVERRIDE_KEY, [ 'on' => $on, 'until' => $until ] );
+		}
+		self::log( $user_id, 'duty', ( $on ? 'on' : 'off' ) . ( $source !== '' ? ' (' . $source . ')' : '' ) );
+	}
+
+	/** Switch mode (clears any override). $hours: cleaned personal shifts, or null to keep. */
+	public static function set_duty_mode( int $user_id, string $mode, ?array $hours ): void {
+		if ( $hours !== null ) update_user_meta( $user_id, self::HOURS_KEY, $hours );
+		if ( $mode === 'manual' ) {
+			// Keep what the user was just doing, so switching to Manual doesn't flip them.
+			$was = self::is_on_duty( $user_id );
+			delete_user_meta( $user_id, self::MODE_KEY );
+			if ( $was ) update_user_meta( $user_id, self::DUTY_KEY, '1' ); else delete_user_meta( $user_id, self::DUTY_KEY );
+		} else {
+			update_user_meta( $user_id, self::MODE_KEY, $mode );
+			delete_user_meta( $user_id, self::DUTY_KEY );
+		}
+		delete_user_meta( $user_id, self::OVERRIDE_KEY );
+		self::log( $user_id, 'duty_mode', $mode );
 	}
 
 	/** Whether this user has a phone registered for iStock Suite pushes (null = push not installed). */
@@ -288,7 +364,7 @@ class AIA_Availability {
 		$on = [];
 		foreach ( self::on_duty_users() as $uid ) {
 			$u = get_userdata( $uid );
-			$on[] = [ 'user_id' => $uid, 'name' => $u ? $u->display_name : '#' . $uid, 'has_device' => self::has_device( $uid ) ];
+			$on[] = [ 'user_id' => $uid, 'name' => $u ? $u->display_name : '#' . $uid, 'has_device' => self::has_device( $uid ), 'mode' => self::duty_mode( $uid ) ];
 		}
 		$by = (int) $a['changed_by'];
 		$bu = $by ? get_userdata( $by ) : null;
@@ -303,6 +379,10 @@ class AIA_Availability {
 			'on_duty'      => $on,
 			'me_on_duty'   => $for_user ? self::is_on_duty( $for_user ) : false,
 			'me_has_device'=> $for_user ? self::has_device( $for_user ) : null,
+			'me_duty_mode' => $for_user ? self::duty_mode( $for_user ) : 'manual',
+			'me_duty_hours'=> $for_user ? self::duty_hours( $for_user ) : null,
+			'me_duty_override_until' => $for_user && ( $o = self::duty_override( $for_user ) ) ? AIA_Util::iso( $o['until'] ) : null,
+			'me_next_duty_change'    => $for_user && self::duty_mode( $for_user ) !== 'manual' ? AIA_Util::iso( self::next_duty_change( $for_user ) ) : null,
 			'push_ready'   => self::push_ready(),
 			'schedule'     => $a['schedule'],
 			'holidays'     => array_values( (array) $a['holidays'] ),

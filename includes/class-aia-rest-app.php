@@ -47,6 +47,9 @@ class AIA_Rest_App {
 		register_rest_route( AIA_NS, '/app/duty', [
 			'methods' => 'POST', 'callback' => [ __CLASS__, 'duty' ], 'permission_callback' => $staff,
 		] );
+		register_rest_route( AIA_NS, '/app/duty/mode', [
+			'methods' => 'POST', 'callback' => [ __CLASS__, 'duty_mode' ], 'permission_callback' => $staff,
+		] );
 		register_rest_route( AIA_NS, '/app/availability/settings', [
 			'methods' => 'POST', 'callback' => [ __CLASS__, 'save_settings' ], 'permission_callback' => $admin,
 		] );
@@ -165,14 +168,42 @@ class AIA_Rest_App {
 		return self::availability( $req );
 	}
 
-	/** On-duty switch for the caller. With iStock push set up, a registered phone is required. */
+	/**
+	 * On-duty switch for the caller. With iStock push set up, a registered phone is required.
+	 * `source` (optional): "admin" (wp-admin Inbox, skips the phone check), "focus", "shortcut" — logged.
+	 */
 	public static function duty( WP_REST_Request $req ) {
-		$on = filter_var( $req->get_param( 'on' ), FILTER_VALIDATE_BOOLEAN );
-		if ( $on && AIA_Availability::push_ready() && AIA_Availability::has_device( self::me() ) === false && $req->get_param( 'source' ) !== 'admin' ) {
+		$on     = filter_var( $req->get_param( 'on' ), FILTER_VALIDATE_BOOLEAN );
+		$source = sanitize_key( (string) $req->get_param( 'source' ) );
+		if ( $on && ( $e = self::need_device( $source ) ) ) return $e;
+		AIA_Availability::set_duty( self::me(), $on, $source );
+		return self::availability( $req );
+	}
+
+	/** `{mode: "manual"|"shop"|"mine", hours?: {sat: [["09:00","17:00"]], …}}` — how the caller's duty is decided. */
+	public static function duty_mode( WP_REST_Request $req ) {
+		$mode = (string) $req->get_param( 'mode' );
+		if ( ! in_array( $mode, AIA_Availability::MODES, true ) ) {
+			return new WP_Error( 'aiagent_bad_mode', 'mode must be manual, shop or mine.', [ 'status' => 400 ] );
+		}
+		$hours = null;
+		if ( $req->get_param( 'hours' ) !== null ) {
+			$hours = AIA_Availability::clean_schedule( $req->get_param( 'hours' ) );
+			if ( is_wp_error( $hours ) ) return $hours;
+		}
+		if ( $mode === 'mine' && ! array_filter( $hours ?? AIA_Availability::duty_hours( self::me() ) ) ) {
+			return new WP_Error( 'aiagent_no_hours', 'Add at least one shift to your hours.', [ 'status' => 400 ] );
+		}
+		if ( $mode !== 'manual' && ( $e = self::need_device( '' ) ) ) return $e;
+		AIA_Availability::set_duty_mode( self::me(), $mode, $hours );
+		return self::availability( $req );
+	}
+
+	private static function need_device( string $source ): ?WP_Error {
+		if ( $source !== 'admin' && AIA_Availability::push_ready() && AIA_Availability::has_device( self::me() ) === false ) {
 			return new WP_Error( 'aiagent_no_device', 'Allow notifications in the iBird app on this phone first, so you get hand-off alerts.', [ 'status' => 409 ] );
 		}
-		AIA_Availability::set_duty( self::me(), $on );
-		return self::availability( $req );
+		return null;
 	}
 
 	public static function save_settings( WP_REST_Request $req ) {
