@@ -60,7 +60,49 @@ class AIA_Rest_Widget {
 			return self::err( 'aiagent_limit', AIA_I18n::t( 'limit_messages', AIA_Util::lang( $req->get_param( 'lang' ) ) ), 429 );
 		}
 		$c = AIA_Conversations::create( (string) $req->get_param( 'lang' ), (string) $req->get_param( 'page_url' ) );
+		if ( $req->get_param( 'source' ) === 'app' ) self::from_store_app( $c, $req );
 		return new WP_REST_Response( [ 'key' => $c['public_key'], 'ref' => $c['ref'] ], 201 );
+	}
+
+	/**
+	 * A chat started in the iBird Store app. A signed-in customer (X-Shop-Token, checked by
+	 * iStock Suite) is linked to the conversation, so a hand-off needs no name/mobile form and
+	 * staff replies reach their phone. The item they picked (from their own orders) becomes the
+	 * chat's product; a claim on a running warranty is marked priority for the team.
+	 */
+	private static function from_store_app( array &$c, WP_REST_Request $req ): void {
+		$f = [ 'source' => 'app' ];
+		if ( class_exists( 'ISB_Delivery' ) && $req->get_header( 'x_shop_token' ) && ISB_Delivery::perm_user() === true ) {
+			$u = wp_get_current_user();
+			if ( $u && $u->ID ) {
+				$f['customer_user_id'] = (int) $u->ID;
+				$f['customer_name']    = AIA_Util::cut( trim( $u->first_name . ' ' . ( $u->last_name === '-' ? '' : $u->last_name ) ) ?: $u->display_name, 100 );
+				$f['customer_mobile']  = AIA_Util::cut( (string) get_user_meta( $u->ID, 'billing_phone', true ), 30 );
+			}
+		}
+		$item   = AIA_Util::cut( sanitize_text_field( (string) $req->get_param( 'item_name' ) ), 150 );
+		$order  = AIA_Util::cut( sanitize_text_field( (string) $req->get_param( 'order_number' ) ), 30 );
+		$serial = AIA_Util::cut( sanitize_text_field( (string) $req->get_param( 'serial' ) ), 80 );
+		$wl     = AIA_Util::cut( sanitize_text_field( (string) $req->get_param( 'warranty' ) ), 40 );
+		$ws     = sanitize_key( (string) $req->get_param( 'warranty_state' ) );
+		$claim  = $req->get_param( 'topic' ) === 'warranty';
+		$parts  = [];
+		if ( $claim ) $parts[] = '🛡 Warranty claim';
+		if ( $item !== '' ) $parts[] = $item;
+		if ( $order !== '' ) $parts[] = 'Order #' . $order;
+		if ( $serial !== '' ) $parts[] = 'S/N ' . $serial;
+		if ( $wl !== '' ) $parts[] = 'Warranty ' . $wl . ( $ws !== '' ? ' (' . $ws . ')' : '' );
+		$f['context']  = AIA_Util::cut( implode( ' · ', $parts ), 250 );
+		// Only a signed-in customer's own item can jump the queue (the item list comes from their orders).
+		$f['priority'] = ( $claim && ! empty( $f['customer_user_id'] ) && in_array( $ws, [ 'active', 'ending', 'pending', 'unknown' ], true ) ) ? 1 : 0;
+		if ( $item !== '' ) {
+			$f['verified_model'] = AIA_Util::cut( $item, 190 );
+			$pid = absint( $req->get_param( 'product_id' ) );
+			if ( $pid ) { $f['verified_product_id'] = $pid; $f['page_product_id'] = $pid; }
+		}
+		if ( $f['context'] !== '' ) $f['topic'] = AIA_Util::cut( $f['context'], 120 );
+		AIA_Conversations::update( (int) $c['id'], $f, false );
+		$c = AIA_Conversations::get( (int) $c['id'] );
 	}
 
 	public static function poll( WP_REST_Request $req ) {
@@ -177,6 +219,10 @@ class AIA_Rest_Widget {
 		if ( ! AIA_Availability::is_online() ) {
 			self::whatsapp_offer( $c, $lang );
 			return new WP_REST_Response( self::bundle( AIA_Conversations::get( $id ), $after ), 200 );
+		}
+		if ( (int) ( $c['customer_user_id'] ?? 0 ) ) {
+			if ( $name === '' ) $name = (string) $c['customer_name'];
+			if ( AIA_Util::digits( $mobile ) === '' ) $mobile = (string) $c['customer_mobile'];
 		}
 		if ( $name === '' || strlen( AIA_Util::digits( $mobile ) ) < 7 ) {
 			return self::err( 'aiagent_required', AIA_I18n::t( 'required', $lang ), 400 );

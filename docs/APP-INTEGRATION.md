@@ -163,3 +163,17 @@ Working hours, holidays and the WhatsApp number also save through `POST /app/ava
   wait limit, product-search words, how strict matching is (two sliders), chat on the website on/off.
 
 *Save as case* (photo Case Library) comes with Phase 3.
+
+## 7. Chats from the iBird Store app (2.0.8)
+
+The store app uses the public widget routes. `POST /widget/conversations` also takes
+`source: "app"` with the item the customer picked from their orders: `item_name`, `order_number`,
+`serial`, `warranty`, `warranty_state`, `product_id`, `topic` (`warranty` for a claim). With the
+store app's `X-Shop-Token` (checked by iStock Suite) the chat is linked to the customer's account:
+name and mobile are filled in, so `/handoff` needs no form.
+
+The app list (`/app/conversations`) adds `source`, `context` (one line: claim · item · order · serial ·
+warranty), `priority` (1 = claim on a running warranty, from a signed-in customer) and
+`customer_account`; hand-offs with priority sort first. A staff reply to a linked customer fires
+`do_action( 'aiagent_staff_reply', $conversation_id, $customer_user_id, $public_key, $staff_first_name, $text )`;
+iStock Suite 3.6.142+ turns it into a push to the customer's store app (type `aichat`, `key`).

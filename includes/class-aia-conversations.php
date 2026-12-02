@@ -227,6 +227,10 @@ class AIA_Conversations {
 		}
 		$mid = self::add_message( $id, 'staff', $text, [], 'human', $user_id, $client_uuid );
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::tm() . ' WHERE id = %d', $mid ), ARRAY_A );
+		// Store-app customers get a push (iStock Suite sends it to their phones).
+		if ( (int) ( $c['customer_user_id'] ?? 0 ) ) {
+			do_action( 'aiagent_staff_reply', $id, (int) $c['customer_user_id'], (string) $c['public_key'], self::staff_first_name( $user_id ), $text );
+		}
 		// Staff have read everything up to their own reply.
 		self::update( $id, [ 'staff_read_id' => $mid ], false );
 		return self::app_message( $row );
@@ -290,7 +294,7 @@ class AIA_Conversations {
 				( SELECT COUNT(*) FROM {$tm} m WHERE m.conversation_id = c.id AND m.sender = 'customer' AND m.id > c.staff_read_id ) AS unread
 			FROM {$t} c"
 			. ( $where ? ' WHERE ' . implode( ' AND ', $where ) : '' )
-			. ' ORDER BY c.updated_at DESC LIMIT 100';
+			. " ORDER BY ( c.status = 'handoff' AND c.priority > 0 ) DESC, c.updated_at DESC LIMIT 100";
 		$rows = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ), ARRAY_A ) : $wpdb->get_results( $sql, ARRAY_A ); // phpcs:ignore
 
 		$out = [];
@@ -322,6 +326,10 @@ class AIA_Conversations {
 			'page_url'         => (string) $r['page_url'],
 			'page_product'     => (int) ( $r['page_product_id'] ?? 0 ) ? html_entity_decode( (string) get_the_title( (int) $r['page_product_id'] ), ENT_QUOTES, 'UTF-8' ) : '',
 			'updated_at'       => AIA_Util::iso_db( $r['updated_at'] ),
+			'source'           => (string) ( $r['source'] ?? 'web' ),
+			'priority'         => (int) ( $r['priority'] ?? 0 ),
+			'context'          => (string) ( $r['context'] ?? '' ),
+			'customer_account' => (int) ( $r['customer_user_id'] ?? 0 ) > 0,
 		];
 	}
 
